@@ -55,7 +55,7 @@ def build_simple_model_lora_controls(
         )
 
     with gr.Group():
-        with gr.Row():
+        with gr.Row(elem_classes=["ace-center-aligned-row"]):
             simple_lora_dropdown = gr.Dropdown(
                 label="Select LoRA",
                 choices=lora_choices,

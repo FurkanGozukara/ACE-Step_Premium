@@ -17,6 +17,7 @@ from acestep import gpu_config
 from acestep.torch_compile_policy import resolve_inference_compile_policy
 from acestep.torch_compile_runtime import compile_module_forward
 from .fp8_scaled_quantization import apply_fp8_scaled_quantization
+from .int8_convrot_quantization import apply_int8_convrot_quantization
 from .init_service_loader_components import InitServiceLoaderComponentsMixin
 
 
@@ -500,6 +501,19 @@ class InitServiceLoaderMixin(InitServiceLoaderComponentsMixin):
                     device=device,
                 )
             logger.info("[initialize_service] DiT quantized with: fp8_scaled")
+            return
+        if quantization == "int8_convrot":
+            with self._logged_long_operation(
+                "Applying INT8 ConvRot DiT quantization cache",
+                interval_seconds=10,
+                telemetry_device=device,
+            ):
+                apply_int8_convrot_quantization(
+                    self.model,
+                    checkpoint_path=model_checkpoint_path,
+                    device=device,
+                )
+            logger.info("[initialize_service] DiT quantized with: int8_convrot")
             return
         from torchao.quantization import quantize_
         from torchao.quantization.quant_api import _is_linear

@@ -2,6 +2,7 @@
 
 from .audio_processing_page import create_audio_processing_page
 from .batch_folder_page import create_batch_folder_page
+from .changelog_page import create_changelog_page
 from .create_page import create_generation_workspace_page
 from .dataset_page import create_dataset_page
 from .grid_testing_page import create_grid_testing_page
@@ -15,6 +16,7 @@ from .training_page import create_training_page
 __all__ = [
     "create_batch_folder_page",
     "create_audio_processing_page",
+    "create_changelog_page",
     "create_generation_workspace_page",
     "create_dataset_page",
     "create_grid_testing_page",

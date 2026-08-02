@@ -17,7 +17,7 @@ from acestep.ui.gradio.interfaces.training_lokr_tab_run_export import (
 def create_training_lokr_tab() -> dict[str, object]:
     """Create the LoKr training tab and return component handles for wiring."""
 
-    with gr.Tab(t("training.tab_train_lokr")):
+    with gr.Tab(t("training.tab_train_lokr"), elem_id="ace-tab-training-lokr"):
         create_help_button("training_lokr")
         tab_controls: dict[str, object] = {}
         tab_controls.update(build_lokr_dataset_and_adapter_controls())

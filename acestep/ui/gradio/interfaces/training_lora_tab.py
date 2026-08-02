@@ -33,7 +33,7 @@ def create_training_lora_tab(
 ) -> dict[str, object]:
     """Create the LoRA training tab and return component handles for wiring."""
 
-    with gr.Tab(t("training.tab_train_lora")):
+    with gr.Tab(t("training.tab_train_lora"), elem_id="ace-tab-training-lora"):
         create_help_button("training_train")
         build_lora_training_guide()
         tab_controls: dict[str, object] = {}

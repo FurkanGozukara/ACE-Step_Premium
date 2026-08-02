@@ -162,6 +162,15 @@ class SamAudioService:
                 f"Applying SAM-Audio FP8 cache for {model_name}",
             )
             apply_sam_fp8_scaled(model, checkpoint_path=self.model_path, device=self.device)
+        elif self.settings.quantization == "int8_convrot":
+            report_progress(
+                self.progress_callback,
+                0.21,
+                f"Applying SAM-Audio INT8 ConvRot cache for {model_name}",
+            )
+            from .int8_convrot import apply_sam_int8_convrot
+
+            apply_sam_int8_convrot(model, checkpoint_path=self.model_path, device=self.device)
         if self.compile_policy.requested:
             logger.info(
                 "[sam_audio] Selective torch.compile targets: {}",

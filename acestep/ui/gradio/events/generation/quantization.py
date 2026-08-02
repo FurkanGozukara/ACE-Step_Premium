@@ -11,6 +11,7 @@ QUANTIZATION_CHOICES = [
     ("Disabled", "none"),
     ("INT4 weight-only (experimental)", "int4_weight_only"),
     ("INT8 weight-only", "int8_weight_only"),
+    ("INT8 ConvRot cache (rotation)", "int8_convrot"),
     ("FP8 weight-only", "fp8_weight_only"),
     ("FP8 scaled cache", "fp8_scaled"),
     ("W8A8 dynamic", "w8a8_dynamic"),

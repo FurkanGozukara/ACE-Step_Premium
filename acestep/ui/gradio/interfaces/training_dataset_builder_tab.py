@@ -30,7 +30,7 @@ def create_dataset_builder_tab(
         init_params: Optional startup params used to seed model selection.
     """
 
-    with gr.Tab(t("training.tab_dataset_builder")):
+    with gr.Tab(t("training.tab_dataset_builder"), elem_id="ace-tab-training-dataset"):
         create_help_button("training_dataset")
         tab_controls: dict[str, object] = {}
         tab_controls.update(

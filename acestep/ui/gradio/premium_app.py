@@ -46,6 +46,7 @@ from acestep.ui.gradio.interfaces.generation_advanced_output_controls import (
 from acestep.ui.gradio.pages import (
     create_audio_processing_page,
     create_batch_folder_page,
+    create_changelog_page,
     create_dataset_page,
     create_generation_workspace_page,
     create_grid_testing_page,
@@ -81,7 +82,7 @@ from acestep.ui.gradio.interfaces.training_lora_tab_training_options import (
 )
 
 
-APP_BROWSER_TITLE = "ACE-Step 1.5 XL Premium V7.0.1"
+APP_BROWSER_TITLE = "ACE-Step 1.5 XL Premium V7.5"
 APP_RELEASE_URL = "https://www.patreon.com/posts/157675060"
 APP_HEADER_MARKDOWN = f"# {APP_BROWSER_TITLE} : [{APP_RELEASE_URL}]({APP_RELEASE_URL})"
 _FAVICON_PATH = Path(__file__).resolve().parent / "assets" / "ace_step_premium_favicon.svg"
@@ -204,6 +205,9 @@ _STALE_STATUS_TRACKER_SCRIPT = """
         });
     }
 
+    // A 1s sweep plus post-tab-switch nudges keeps stale trackers hidden
+    // without a document-wide MutationObserver (which forced layout work on
+    // every DOM patch and made the UI feel sluggish during long jobs).
     document.addEventListener("click", (event) => {
         if (!(event.target instanceof Element)) return;
         if (event.target.closest('button[role="tab"]')) {
@@ -211,13 +215,6 @@ _STALE_STATUS_TRACKER_SCRIPT = """
             window.setTimeout(scheduleRecovery, 1800);
         }
     }, true);
-    document.addEventListener("change", scheduleRecovery, true);
-    new MutationObserver(scheduleRecovery).observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ["class", "style"],
-        childList: true,
-        subtree: true,
-    });
     window.setInterval(recoverStaleStatusTrackers, 1000);
 
     if (document.readyState === "loading") {
@@ -276,38 +273,6 @@ _BUTTON_PERSONALIZATION_SCRIPT = """
         ["#334155", "#0f766e"],
     ];
 
-    const emojiRules = [
-        [/generate|music/i, "🎵"],
-        [/analy[sz]e|scan|search|get item/i, "🔍"],
-        [/convert|codes|restore|apply/i, "🔄"],
-        [/transcribe|record/i, "🎙️"],
-        [/caption|enhance|auto-fill/i, "✨"],
-        [/lyric|lrc|timestamp/i, "🎼"],
-        [/random|sample|click/i, "🎲"],
-        [/load|import/i, "📥"],
-        [/save|export/i, "💾"],
-        [/delete|unload|clear|remove/i, "🗑️"],
-        [/open|folder/i, "📁"],
-        [/refresh|reset/i, "🔄"],
-        [/initialize|service|settings/i, "⚙️"],
-        [/preprocess|process/i, "⚡"],
-        [/stop|cancel/i, "🛑"],
-        [/train|start/i, "🚀"],
-        [/score|quality/i, "📊"],
-        [/remix|repaint/i, "🎛️"],
-        [/previous/i, "◀️"],
-        [/next/i, "▶️"],
-    ];
-
-    function visible(el) {
-        const rect = el.getBoundingClientRect();
-        const style = window.getComputedStyle(el);
-        return rect.width > 2
-            && rect.height > 2
-            && style.display !== "none"
-            && style.visibility !== "hidden";
-    }
-
     function buttonText(button) {
         return (button.innerText || button.textContent || button.getAttribute("aria-label") || "")
             .trim()
@@ -317,7 +282,7 @@ _BUTTON_PERSONALIZATION_SCRIPT = """
     function isCommandButton(button) {
         if (!(button instanceof HTMLButtonElement)) return false;
         if (button.getAttribute("role") === "tab") return false;
-        if (button.closest('[role="tablist"], .tab-nav')) return false;
+        if (button.closest('[role="tablist"], .tab-nav, .tab-container')) return false;
 
         const className = String(button.className || "");
         if (
@@ -343,12 +308,6 @@ _BUTTON_PERSONALIZATION_SCRIPT = """
             || className.includes("action-btn");
     }
 
-    function selectedTabKey() {
-        return Array.from(document.querySelectorAll('button[role="tab"][aria-selected="true"], button[role="tab"].selected'))
-            .map((tab) => buttonText(tab))
-            .join("|");
-    }
-
     function hashText(text) {
         let hash = 0;
         for (let i = 0; i < text.length; i += 1) {
@@ -357,29 +316,8 @@ _BUTTON_PERSONALIZATION_SCRIPT = """
         return Math.abs(hash);
     }
 
-    function hasDecorativePrefix(label) {
-        return /^[\\u{1F300}-\\u{1FAFF}\\u23E9-\\u23FA\\u2600-\\u27BF\\u2190-\\u21FF]/u.test(label);
-    }
-
-    function stripDecorativePrefix(label) {
-        if (!hasDecorativePrefix(label)) return label;
-        return label.replace(/^\\S+\\s+/, "").trim();
-    }
-
-    function usesDynamicServerLabel(button) {
-        return Boolean(button.closest(".action-btn-generate"));
-    }
-
-    function emojiFor(label) {
-        for (const [pattern, emoji] of emojiRules) {
-            if (pattern.test(label)) return emoji;
-        }
-        return "◆";
-    }
-
-    function colorFor(tabKey, index) {
-        const base = hashText(tabKey || "ACE-Step") % 360;
-        const [from, to] = colorPalette[(base + index) % colorPalette.length];
+    function paletteColor(index) {
+        const [from, to] = colorPalette[index % colorPalette.length];
         return {
             gradient: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
             shadow: `0 8px 20px color-mix(in srgb, ${from} 28%, transparent)`,
@@ -490,18 +428,37 @@ _BUTTON_PERSONALIZATION_SCRIPT = """
         requestCancel(button);
     }, true);
 
+    // Deterministic per-tab coloring: buttons are grouped by their nearest tab
+    // panel and colored by stable DOM order, so every button inside a tab gets
+    // a distinct palette entry and colors never shift as controls hide/show.
+    // No layout reads (getBoundingClientRect) happen here, keeping the pass
+    // cheap enough to run during heavy server-driven DOM updates.
     function personalizeButtons() {
-        const tabKey = selectedTabKey();
-        const buttons = Array.from(document.querySelectorAll("button"))
-            .filter(isCommandButton)
-            .filter(visible);
-
-        buttons.forEach((button, index) => {
-            const color = cancelColorFor(button) || colorFor(tabKey, index);
-            button.dataset.aceCommandButton = "true";
-            button.dataset.aceButtonOrdinal = String(index + 1);
-            setStyleProperty(button, "--ace-btn-bg", color.gradient);
-            setStyleProperty(button, "--ace-btn-shadow", color.shadow);
+        const buttons = document.querySelectorAll(".gradio-container button");
+        const groups = new Map();
+        for (const button of buttons) {
+            if (!isCommandButton(button)) continue;
+            const panel = button.closest(".tabitem");
+            const key = panel ? (panel.id || "tab") : "root";
+            let group = groups.get(key);
+            if (!group) {
+                group = [];
+                groups.set(key, group);
+            }
+            group.push(button);
+        }
+        groups.forEach((group, key) => {
+            const offset = hashText(key) % colorPalette.length;
+            group.forEach((button, index) => {
+                const marker = `${key}:${index}`;
+                const fixed = cancelColorFor(button);
+                if (!fixed && button.dataset.aceBtnKey === marker) return;
+                const color = fixed || paletteColor(offset + index);
+                button.dataset.aceBtnKey = marker;
+                button.dataset.aceCommandButton = "true";
+                setStyleProperty(button, "--ace-btn-bg", color.gradient);
+                setStyleProperty(button, "--ace-btn-shadow", color.shadow);
+            });
         });
     }
 
@@ -515,10 +472,22 @@ _BUTTON_PERSONALIZATION_SCRIPT = """
         });
     }
 
-    document.addEventListener("click", schedulePersonalization, true);
-    document.addEventListener("input", schedulePersonalization, true);
-    document.addEventListener("change", schedulePersonalization, true);
-    new MutationObserver(schedulePersonalization).observe(document.documentElement, {
+    // Only structural changes that introduce buttons need a recolor pass;
+    // attribute churn and value updates are ignored entirely.
+    new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+            for (const node of mutation.addedNodes) {
+                if (node.nodeType !== 1) continue;
+                if (
+                    (node.matches && node.matches("button"))
+                    || (node.querySelector && node.querySelector("button"))
+                ) {
+                    schedulePersonalization();
+                    return;
+                }
+            }
+        }
+    }).observe(document.documentElement, {
         childList: true,
         subtree: true,
     });
@@ -577,26 +546,72 @@ _UNAVAILABLE_GENERATION_MODE_SCRIPT = """
         });
     }
 
-    document.addEventListener("change", scheduleModeAvailability, true);
-    new MutationObserver(scheduleModeAvailability).observe(document.documentElement, {
-        attributeFilter: ["data-testid"],
-        attributes: true,
-        childList: true,
-        subtree: true,
-    });
+    // Observe only the mode selector subtree instead of the whole document;
+    // retry until the selector mounts, then keep the observer scoped there.
+    let observedRoot = null;
+    function attachObserver() {
+        const root = document.querySelector(MODE_SELECTOR);
+        if (!root || root === observedRoot) return Boolean(root);
+        observedRoot = root;
+        new MutationObserver(scheduleModeAvailability).observe(root, {
+            attributeFilter: ["data-testid"],
+            attributes: true,
+            childList: true,
+            subtree: true,
+        });
+        scheduleModeAvailability();
+        return true;
+    }
+
+    const attachTimer = window.setInterval(() => {
+        if (attachObserver()) window.clearInterval(attachTimer);
+    }, 500);
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", scheduleModeAvailability, { once: true });
+        document.addEventListener("DOMContentLoaded", () => {
+            attachObserver();
+            scheduleModeAvailability();
+        }, { once: true });
     } else {
+        attachObserver();
         scheduleModeAvailability();
     }
-    window.setTimeout(scheduleModeAvailability, 400);
     window.setTimeout(scheduleModeAvailability, 1400);
 })();
 </script>
 """
 
 _PREMIUM_CSS = """
+/* --- Modern tab navigation (theme-aware via Gradio CSS variables) --- */
+.gradio-container .tab-wrapper [role="tablist"] {
+    gap: 4px !important;
+    padding: 6px 6px 0 6px !important;
+    border-bottom: 1px solid var(--border-color-primary) !important;
+}
+.gradio-container [role="tablist"] button[role="tab"] {
+    border-radius: 10px 10px 0 0 !important;
+    padding: 8px 14px !important;
+    font-weight: 600 !important;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.gradio-container [role="tablist"] button[role="tab"]:hover:not([aria-selected="true"]) {
+    background: var(--background-fill-secondary) !important;
+    color: var(--body-text-color) !important;
+}
+.gradio-container [role="tablist"] button[role="tab"][aria-selected="true"] {
+    background: var(--background-fill-secondary) !important;
+    box-shadow: inset 0 -2px 0 var(--color-accent) !important;
+}
+/* Vertically center controls that share a row with taller inputs. */
+.ace-center-aligned-row {
+    align-items: center !important;
+}
+.ace-center-aligned-row > div:has(> button) {
+    flex-grow: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
 [data-testid="status-tracker"].ace-stale-status-tracker {
     display: none !important;
     pointer-events: none !important;
@@ -1018,10 +1033,10 @@ def create_gradio_interface(
         gr.Markdown(APP_HEADER_MARKDOWN)
 
         with gr.Tabs():
-            with gr.Tab("Generate Song", render_children=True):
+            with gr.Tab("Generate Song", render_children=True, elem_id="ace-tab-generate-song"):
                 simple_page = create_simple_create_page(init_params=init_params)
 
-            with gr.Tab("ACESTEP Advanced", render_children=True):
+            with gr.Tab("ACESTEP Advanced", render_children=True, elem_id="ace-tab-advanced"):
                 create_page = create_generation_workspace_page(
                     dit_handler=dit_handler,
                     llm_handler=llm_handler,
@@ -1030,40 +1045,43 @@ def create_gradio_interface(
                     include_results=False,
                 )
 
-            with gr.Tab("Audio Processing", render_children=True):
+            with gr.Tab("Audio Processing", render_children=True, elem_id="ace-tab-audio-processing"):
                 audio_processing_page = create_audio_processing_page()
 
-            with gr.Tab("SAM Audio Segment", render_children=True):
+            with gr.Tab("SAM Audio Segment", render_children=True, elem_id="ace-tab-sam-audio"):
                 sam_audio_page = create_sam_audio_page()
 
-            with gr.Tab("Library", render_children=True):
+            with gr.Tab("Library", render_children=True, elem_id="ace-tab-library"):
                 library_page = create_library_page()
 
-            with gr.Tab("Load Metadata", render_children=True):
+            with gr.Tab("Load Metadata", render_children=True, elem_id="ace-tab-load-metadata"):
                 load_metadata_page = create_load_metadata_page()
 
-            with gr.Tab("Results", render_children=True):
+            with gr.Tab("Results", render_children=True, elem_id="ace-tab-results"):
                 with gr.Column(visible=True) as results_wrapper:
                     results_section = create_results_section(dit_handler)
 
-            with gr.Tab("Custom Preset System", render_children=True):
+            with gr.Tab("Custom Preset System", render_children=True, elem_id="ace-tab-presets"):
                 studio_page = create_studio_page()
 
-            with gr.Tab("Dataset", render_children=True):
+            with gr.Tab("Dataset", render_children=True, elem_id="ace-tab-dataset"):
                 dataset_section = create_dataset_page(dataset_handler)
 
-            with gr.Tab(t("training.tab_title"), visible=not service_mode, render_children=True):
+            with gr.Tab(t("training.tab_title"), visible=not service_mode, render_children=True, elem_id="ace-tab-training"):
                 training_section = create_training_page(
                     dit_handler=dit_handler,
                     llm_handler=llm_handler,
                     init_params=init_params,
                 )
 
-            with gr.Tab("Batch Folder Processing", visible=not service_mode, render_children=True):
+            with gr.Tab("Batch Folder Processing", visible=not service_mode, render_children=True, elem_id="ace-tab-batch-folder"):
                 batch_folder_section = create_batch_folder_page()
 
-            with gr.Tab("Grid Testing", visible=not service_mode, render_children=True):
+            with gr.Tab("Grid Testing", visible=not service_mode, render_children=True, elem_id="ace-tab-grid-testing"):
                 grid_section = create_grid_testing_page()
+
+            with gr.Tab("Changelog", render_children=True, elem_id="ace-tab-changelog"):
+                create_changelog_page()
 
         generation_section: dict[str, Any] = {}
         generation_section.update(create_page["settings_section"])

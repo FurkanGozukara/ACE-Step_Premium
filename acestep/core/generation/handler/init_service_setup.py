@@ -109,6 +109,12 @@ class InitServiceSetupMixin:
                     "Scaled FP8 requires a PyTorch build with float8_e4m3fn support."
                 )
             return
+        if quantization == "int8_convrot":
+            if not hasattr(torch, "_int_mm"):
+                raise RuntimeError(
+                    "INT8 ConvRot requires a PyTorch build with torch._int_mm support."
+                )
+            return
         try:
             import torchao  # noqa: F401
         except Exception as exc:

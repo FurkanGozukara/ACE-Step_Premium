@@ -235,7 +235,7 @@ class SamAudioSettings:
             vram_preset=preset_name,
             quantization=_choice(
                 payload.get("quantization"),
-                {"none", "fp8_scaled"},
+                {"none", "fp8_scaled", "int8_convrot"},
                 str(preset["quantization"]),
             ),
             attention_backend=normalize_attention_backend(

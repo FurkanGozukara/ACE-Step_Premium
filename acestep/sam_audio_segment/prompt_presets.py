@@ -48,6 +48,7 @@ VRAM_PRESET_CHOICES = SAM_VRAM_PRESET_CHOICES
 QUANTIZATION_CHOICES: tuple[tuple[str, str], ...] = (
     ("Disabled", "none"),
     ("FP8 scaled cache", "fp8_scaled"),
+    ("INT8 ConvRot cache (rotation)", "int8_convrot"),
 )
 
 ATTENTION_BACKEND_CHOICES = SAM_ATTENTION_CHOICES
