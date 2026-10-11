@@ -22,7 +22,7 @@ import torch
 
 
 from acestep.audio_utils import AudioSaver, apply_fade, generate_uuid_from_params, normalize_audio, get_lora_weights_hash
-from acestep.constants import BPM_MIN, BPM_MAX, DURATION_MAX, TASK_TYPES, VALID_TIME_SIGNATURES
+from acestep.constants import BPM_MIN, BPM_MAX, TASK_TYPES, VALID_TIME_SIGNATURES
 from acestep.core.generation.cancellation import (
     CANCEL_MESSAGE,
     GenerationCancelled,
@@ -39,6 +39,12 @@ from acestep.core.generation.sampler_controls import (
 )
 from acestep.gpu_config import get_dit_type_from_path
 from acestep.core.generation.handler.lego_prompt import normalize_lego_lyrics
+from acestep.lyric_duration import (
+    context_prefers_full_time_tempo as _context_prefers_full_time_tempo,
+    stabilize_lm_duration as _stabilize_lm_duration,
+)
+
+_LM_AUDIO_CODE_PATTERN = re.compile(r"<\|audio_code_\d+\|>")
 
 _SOURCE_AUDIO_DURATION_LOCKED_TASKS = {
     "cover",
@@ -527,55 +533,15 @@ def _normalize_lm_bpm(value: Any, context: str = "") -> Optional[int]:
     return bpm
 
 
-def _context_prefers_full_time_tempo(context: str) -> bool:
-    """Return whether low BPM is likely a half-time genre guess."""
+def _lm_code_duration_seconds(audio_codes: Union[str, List[str], None]) -> Optional[float]:
+    """Return the audio length LM codes cover (5 codes = 1 second), if uniform."""
 
-    text = (context or "").lower()
-    return bool(
-        re.search(
-            r"\b(rap|hip[-\s]?hop|trap|drill|grime|pop[-\s]?rap|808|boom[-\s]?bap|r&b|rnb)\b",
-            text,
-        )
-    )
-
-
-def _stabilize_lm_duration(
-    audio_duration: Optional[float],
-    lyrics: str,
-    caption: str = "",
-) -> Optional[float]:
-    """Prevent LM auto-duration from underfitting long lyrical songs."""
-
-    if audio_duration is None or audio_duration <= 0:
-        return audio_duration
-    min_duration = _minimum_duration_for_lyrics(lyrics, caption=caption)
-    if min_duration is None or audio_duration >= min_duration:
-        return audio_duration
-
-    stabilized = float(min(DURATION_MAX, min_duration))
-    logger.info(
-        "[metadata] Raised LM-derived duration {:.1f}s -> {:.1f}s for lyric density.",
-        audio_duration,
-        stabilized,
-    )
-    return stabilized
-
-
-def _minimum_duration_for_lyrics(lyrics: str, caption: str = "") -> Optional[int]:
-    """Estimate a conservative minimum duration from lyric density."""
-
-    lyric_text = str(lyrics or "")
-    if not lyric_text.strip() or "[instrumental]" in lyric_text.lower():
+    items = audio_codes if isinstance(audio_codes, list) else [audio_codes]
+    counts = {len(_LM_AUDIO_CODE_PATTERN.findall(str(item or ""))) for item in items}
+    if len(counts) != 1:
         return None
-
-    without_tags = re.sub(r"\[[^\]]+\]", " ", lyric_text)
-    words = re.findall(r"[A-Za-z0-9']+", without_tags)
-    if len(words) < 80:
-        return None
-
-    context = " ".join([str(caption or ""), lyric_text])
-    max_words_per_second = 2.35 if _context_prefers_full_time_tempo(context) else 2.10
-    return int(math.ceil(len(words) / max_words_per_second))
+    count = counts.pop()
+    return count / 5.0 if count else None
 
 
 def _dit_handler_config_path(dit_handler: Any) -> str:
@@ -1089,6 +1055,23 @@ def generate_music(
                     params.cot_caption = caption
                 if not params.lyrics:
                     params.cot_lyrics = lyrics
+
+            # The DiT decodes LM audio codes at their own length, so DiT
+            # conditioning and saved metadata must use the duration they cover.
+            if infer_type == "llm_dit":
+                code_duration = _lm_code_duration_seconds(audio_code_string_to_use)
+                if code_duration and (
+                    audio_duration is None or abs(float(audio_duration) - code_duration) >= 1.0
+                ):
+                    logger.info(
+                        "[generate_music] LM audio codes cover {:.1f}s; using it instead of {} "
+                        "for DiT conditioning and metadata.",
+                        code_duration,
+                        audio_duration,
+                    )
+                    audio_duration = code_duration
+                    if not params.duration or params.duration <= 0:
+                        params.cot_duration = code_duration
 
             # Set CoT caption and language if needed.  Base/SFT text2music
             # keep the user's prompt as the DiT caption; the LM still fills

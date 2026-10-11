@@ -303,9 +303,26 @@ def on_tier_change(selected_tier, llm_handler=None):
         ),
         gr.update(
             maximum=float(max_duration),
-            info=f"Duration in seconds (-1 for auto). Max: {max_duration}s / {max_duration // 60} min.",
+            info=_tier_duration_info(new_config),
             elem_classes=["has-info-container"],
         ),
         gr.update(value=gpu_info_text),
         device_update,
+    )
+
+
+def _tier_duration_info(gpu_config) -> str:
+    """Return the duration hint for a tier, naming the lower 5Hz LM limit.
+
+    Generation clamps LM runs to ``max_duration_with_lm`` while direct DiT runs
+    such as XL Base keep ``max_duration_without_lm``, so a single number is
+    only accurate when both limits match.
+    """
+    with_lm = gpu_config.max_duration_with_lm
+    without_lm = gpu_config.max_duration_without_lm
+    if with_lm == without_lm:
+        return f"Duration in seconds (-1 for auto). Max: {without_lm}s / {without_lm // 60} min."
+    return (
+        f"Duration in seconds (-1 for auto). Max: {with_lm}s / {with_lm // 60} min "
+        f"with 5Hz LM, {without_lm}s / {without_lm // 60} min without."
     )

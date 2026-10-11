@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unittest
 
+from acestep.sam_audio_segment.ranker_availability import is_ranker_available
 from acestep.ui.gradio.premium_preset_defaults import ADDITIONAL_DEFAULT_PRESET_VALUES
 from acestep.ui.gradio.premium_features import DEFAULT_PRESET_VALUES
 from acestep.ui.gradio.events.generation.remix_presets import (
@@ -18,6 +19,13 @@ from acestep.ui.gradio.events.generation.remix_presets import (
 
 class PremiumPresetDefaultsTests(unittest.TestCase):
     """Verify premium preset defaults used when no user preset is loaded."""
+
+    def test_sam_ranker_default_is_installed(self) -> None:
+        """The default SAM ranker must be selectable, or Generate Song rejects it."""
+
+        self.assertTrue(
+            is_ranker_available(ADDITIONAL_DEFAULT_PRESET_VALUES["sam_ranker_mode"])
+        )
 
     def test_lora_save_best_defaults_to_enabled(self) -> None:
         """LoRA presets should start with Save best enabled."""

@@ -16,6 +16,18 @@ import gradio as gr
 # The newest entry is rendered open by default.
 CHANGELOG_ENTRIES: list[tuple[str, str]] = [
     (
+        "V8.0 — 12 October 2026 — Fix: Generate Song Error on New Installs, Correct Song Lengths",
+        """
+**Fixes Generate Song stopping with an error on new installs and makes songs with long lyrics as long as their saved settings say.**
+
+- **Fixed:** on new installs where the SAM-Audio Judge model was not downloaded yet, Generate Song stopped immediately with "Value: judge is not in the list of choices". The SAM Audio Segment ranker now falls back to Disabled until the Judge model is downloaded.
+- **Fixed:** with long lyrics, the app raised the song length (for example from 181 to 205 seconds) only after the 5Hz LM had already planned the song. The song stayed shorter while the music model and the saved settings were told the longer length. The longer length is now applied before the LM plans the song, so dense lyrics get the time they need and the saved duration always matches the real audio.
+- **Fixed:** after changing the GPU Optimization Preset, the Song Duration hint showed only the higher limit for runs without the 5Hz LM (for example 600 seconds), although Turbo and SFT runs are limited to 480 seconds on that preset. It now shows both limits.
+- Tested switching between ACEStep XL 1.5 Turbo, SFT and Base and between all VRAM presets in one session without restarting the app.
+- To update: get the latest zip file, overwrite older files and run the installer.
+""",
+    ),
+    (
         "V7.91 — 11 October 2026 — Fix: Pure Noise After Switching Models",
         """
 **Fixes songs that came out as pure noise after switching DiT models without restarting the app.**

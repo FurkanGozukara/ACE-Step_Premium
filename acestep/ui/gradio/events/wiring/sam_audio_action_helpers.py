@@ -11,6 +11,7 @@ from loguru import logger
 
 from acestep.audio_processing.media_io import is_video_file
 from acestep.sam_audio_segment.cancel import request_sam_audio_cancel
+from acestep.sam_audio_segment.ranker_availability import normalize_ranker_mode
 from acestep.sam_audio_segment.settings import SamAudioSettings
 from acestep.sam_audio_segment.vram_presets import get_sam_vram_preset
 from acestep.ui.gradio.events.training.runtime_cleanup import prepare_parent_runtime_for_training
@@ -201,7 +202,7 @@ def apply_vram_preset(preset: str | None) -> tuple[Any, ...]:
         values["quantization"],
         values["attention_backend"],
         values["reranking_candidates"],
-        values["ranker_mode"],
+        normalize_ranker_mode(values["ranker_mode"]),
         values["predict_spans"],
         values["subprocess"],
         values["ode_steps"],

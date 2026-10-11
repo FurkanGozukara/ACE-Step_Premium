@@ -400,5 +400,35 @@ class QuantizationSelectionTests(unittest.TestCase):
         _, call_kwargs = dit_handler.initialize_service.call_args
         self.assertEqual(call_kwargs.get("quantization"), "int8_convrot")
 
+
+class TierDurationInfoTests(unittest.TestCase):
+    """Verify the tier duration hint matches the limits generation enforces."""
+
+    def test_hint_names_lower_lm_limit(self):
+        """tier6a clamps 5Hz LM runs to 480s while direct DiT runs keep 600s."""
+        from types import SimpleNamespace
+
+        from acestep.ui.gradio.events.generation.service_init import _tier_duration_info
+
+        info = _tier_duration_info(
+            SimpleNamespace(max_duration_with_lm=480, max_duration_without_lm=600)
+        )
+
+        self.assertIn("480s / 8 min with 5Hz LM", info)
+        self.assertIn("600s / 10 min without", info)
+
+    def test_hint_uses_single_limit_when_equal(self):
+        """Tiers with one limit keep the short hint."""
+        from types import SimpleNamespace
+
+        from acestep.ui.gradio.events.generation.service_init import _tier_duration_info
+
+        info = _tier_duration_info(
+            SimpleNamespace(max_duration_with_lm=600, max_duration_without_lm=600)
+        )
+
+        self.assertEqual("Duration in seconds (-1 for auto). Max: 600s / 10 min.", info)
+
+
 if __name__ == "__main__":
     unittest.main()

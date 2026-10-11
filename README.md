@@ -63,6 +63,14 @@ their own independent compile behavior.
 
 <img height="600" alt="2" src="https://github.com/user-attachments/assets/f2eed919-c0f0-42d9-b5b7-978f062a1824" />
 
+### 12 October 2026 V8.0 Update
+
+-   Fixed Generate Song stopping immediately on new installs with "Value: judge is not in the list of choices" when the SAM-Audio Judge model was not downloaded yet; the SAM Audio Segment ranker now falls back to Disabled until the Judge model is downloaded
+-   Fixed song length with long lyrics: the length raised for lyric density (for example 181 -> 205 seconds) is now applied before the 5Hz LM plans the song, so the song really gets the longer length and the saved duration always matches the real audio
+-   After changing the GPU Optimization Preset, the Song Duration hint now shows both limits (with and without the 5Hz LM) instead of only the higher one
+-   Tested switching between Turbo, SFT and Base and between all VRAM presets in the same app session without restarting
+-   To update: get the latest zip file (v8), overwrite older files and run the installer
+
 ### 11 October 2026 V7.91 Update
 
 -   Fixed songs coming out as pure noise after switching DiT models in the same app session (for example Turbo BF16 first, then SFT or Base BF16): the newly loaded model's weights were silently reset to random values

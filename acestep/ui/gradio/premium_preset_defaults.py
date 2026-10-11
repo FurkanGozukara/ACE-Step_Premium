@@ -26,6 +26,7 @@ from acestep.audio_processing.video_reencode_settings import (
 )
 from acestep.constants import DEFAULT_DIT_INSTRUCTION
 from acestep.model_downloader import DEFAULT_TURBO_DIT_MODEL, DEFAULT_VAE_VARIANT
+from acestep.sam_audio_segment.ranker_availability import normalize_ranker_mode
 from acestep.sam_audio_segment.settings import SAM_AUDIO_DEFAULT_TRIM_THRESHOLD_DB
 from acestep.sam_audio_segment.vram_presets import (
     default_sam_vram_preset_name,
@@ -193,7 +194,7 @@ ADDITIONAL_DEFAULT_PRESET_VALUES: dict[str, Any] = {
     "sam_anchor_end": 1.0,
     "sam_predict_spans": _DEFAULT_SAM_VRAM_VALUES["predict_spans"],
     "sam_reranking_candidates": _DEFAULT_SAM_VRAM_VALUES["reranking_candidates"],
-    "sam_ranker_mode": _DEFAULT_SAM_VRAM_VALUES["ranker_mode"],
+    "sam_ranker_mode": normalize_ranker_mode(_DEFAULT_SAM_VRAM_VALUES["ranker_mode"]),
     "sam_ode_steps": _DEFAULT_SAM_VRAM_VALUES["ode_steps"],
     "sam_seed": 99,
     "sam_random_seed": False,

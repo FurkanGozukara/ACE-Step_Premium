@@ -42,6 +42,29 @@ class SamAudioPageTests(unittest.TestCase):
         self.assertFalse(controls["sam_predict_spans"].value)
         self.assertTrue(controls["sam_predict_spans"].interactive)
 
+    def test_ranker_default_falls_back_when_judge_is_not_installed(self) -> None:
+        """A missing Judge checkpoint must not leave a ranker value Gradio rejects."""
+
+        demo = gr.Blocks()
+        try:
+            with demo, patch(
+                "acestep.ui.gradio.pages.sam_audio_page_settings."
+                "default_sam_vram_preset_name",
+                return_value="32gb_quality",
+            ), patch(
+                "acestep.ui.gradio.pages.sam_audio_page_settings.RANKER_CHOICES",
+                (("Disabled", "none"), ("CLAP text similarity", "clap")),
+            ), patch(
+                "acestep.sam_audio_segment.ranker_availability."
+                "local_judge_assets_available",
+                return_value=False,
+            ):
+                controls = create_sam_audio_page()
+        finally:
+            demo.close()
+
+        self.assertEqual("none", controls["sam_ranker_mode"].value)
+
     def test_quick_prompt_dropdown_is_multiselect(self) -> None:
         """Quick Prompt should accept multiple Batch Segment targets."""
 

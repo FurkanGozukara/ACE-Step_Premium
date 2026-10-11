@@ -81,7 +81,7 @@ class _FakeLlmHandler:
 
     llm_initialized = True
 
-    def __init__(self, metadata=None) -> None:
+    def __init__(self, metadata=None, audio_codes="<|audio_code_1|><|audio_code_2|>") -> None:
         self.generate_kwargs = {}
         self.metadata = metadata or {
             "bpm": 40,
@@ -90,13 +90,14 @@ class _FakeLlmHandler:
             "timesignature": "4",
             "language": "en",
         }
+        self.audio_codes = audio_codes
 
     def generate_with_stop_condition(self, **kwargs):
         self.generate_kwargs = kwargs
         return {
             "success": True,
             "metadata": self.metadata,
-            "audio_codes": "<|audio_code_1|><|audio_code_2|>",
+            "audio_codes": self.audio_codes,
             "extra_outputs": {"time_costs": {}},
         }
 
@@ -271,6 +272,40 @@ class SeedPlumbingTests(unittest.TestCase):
         self.assertFalse(dit_handler.generate_kwargs["use_random_seed"])
         self.assertEqual(result.audios[0]["params"]["seed"], 111)
         self.assertEqual(result.audios[0]["params"]["cot_bpm"], 80)
+
+
+class LmCodeDurationTests(unittest.TestCase):
+    """Verify DiT conditioning and metadata use the length the LM codes cover."""
+
+    def test_dit_duration_follows_lm_code_length(self):
+        """905 codes decode to 181s, so a 205s metadata duration must not reach the DiT."""
+
+        dit_handler = _FakeDitHandler(config_path="acestep-v15-xl-turbo")
+        llm_handler = _FakeLlmHandler(
+            metadata={"bpm": 120, "duration": 205, "keyscale": "C major", "timesignature": "4"},
+            audio_codes="<|audio_code_7|>" * 905,
+        )
+        params = GenerationParams(
+            caption="melodic pop",
+            lyrics="[verse]\nwords",
+            duration=-1,
+            thinking=True,
+            use_cot_metas=True,
+        )
+        config = GenerationConfig(batch_size=1, use_random_seed=True, audio_format="wav")
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            result = generate_music(
+                dit_handler,
+                llm_handler,
+                params=params,
+                config=config,
+                save_dir=temp_dir,
+            )
+
+        self.assertTrue(result.success)
+        self.assertEqual(181.0, dit_handler.generate_kwargs["audio_duration"])
+        self.assertEqual(181.0, result.audios[0]["params"]["cot_duration"])
 
 
 class LmAudioCodeRoutingTests(unittest.TestCase):

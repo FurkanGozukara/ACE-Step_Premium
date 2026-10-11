@@ -26,6 +26,7 @@ from transformers.generation.logits_process import (
 from acestep.core.generation.cancellation import check_generation_cancelled
 from acestep.llm_backend_compat import get_vllm_preflight_warning
 from acestep.constrained_logits_processor import MetadataConstrainedLogitsProcessor
+from acestep.lyric_duration import stabilize_lm_duration
 from acestep.constants import DEFAULT_LM_INSTRUCTION, DEFAULT_LM_UNDERSTAND_INSTRUCTION, DEFAULT_LM_INSPIRED_INSTRUCTION, DEFAULT_LM_REWRITE_INSTRUCTION, DURATION_MIN, DURATION_MAX
 from acestep.gpu_config import (
     VRAM_8GB_MIN_GB,
@@ -1944,8 +1945,20 @@ class LLMHandler:
                 cot_duration = float(metadata["duration"])
                 if cot_duration > 0:
                     target_duration = cot_duration
+                    # Floor dense lyrics before the codes are planned, so codes, DiT
+                    # conditioning and saved metadata agree, within the tier limit
+                    # that CoT decoding was already held to.
+                    max_duration = getattr(
+                        getattr(self, "constrained_processor", None), "max_duration", None
+                    )
+                    if not isinstance(max_duration, (int, float)) or max_duration <= 0:
+                        max_duration = DURATION_MAX
+                    stabilized = stabilize_lm_duration(cot_duration, lyrics=lyrics, caption=caption)
+                    if stabilized > cot_duration:
+                        target_duration = float(min(stabilized, max(cot_duration, max_duration)))
+                        metadata["duration"] = int(target_duration)
                     logger.info(
-                        f"Using CoT-generated duration ({cot_duration}s) as "
+                        f"Using CoT-generated duration ({target_duration}s) as "
                         f"Phase 2 target_duration (original was None/unset)"
                     )
             except (ValueError, TypeError):

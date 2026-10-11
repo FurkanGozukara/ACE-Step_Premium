@@ -15,6 +15,7 @@ from acestep.sam_audio_segment.prompt_presets import (
     RANKER_CHOICES,
     VRAM_PRESET_CHOICES,
 )
+from acestep.sam_audio_segment.ranker_availability import normalize_ranker_mode
 from acestep.sam_audio_segment.settings import (
     SAM_AUDIO_DEFAULT_TRIM_THRESHOLD_DB,
     SAM_AUDIO_LONG_MODE_CHUNKED,
@@ -221,9 +222,11 @@ def _add_runtime_controls(controls: dict[str, Any]) -> None:
                     "normal quality. Higher values increase runtime and VRAM."
                 ),
             )
+            # RANKER_CHOICES lists only installed rankers; the 24GB/32GB presets
+            # ask for the Judge, whose checkpoint may not be downloaded yet.
             controls["sam_ranker_mode"] = gr.Dropdown(
                 choices=RANKER_CHOICES,
-                value=preset["ranker_mode"],
+                value=normalize_ranker_mode(preset["ranker_mode"]),
                 label="Ranker",
                 info=(
                     "Scores candidates with the selected official ranker. Disabled uses "

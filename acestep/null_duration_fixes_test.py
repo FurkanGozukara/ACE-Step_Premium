@@ -5,10 +5,12 @@ Covers:
   - Fix 2: _compute_max_new_tokens caps fallback at DURATION_MAX.
   - Fix 3: silence_latent tiling when length exceeds stored tensor.
   - Fix 4: API-level auto-duration sentinel passes through for LM auto-calculation.
+  - Fix 6: the lyric-density duration floor applies before Phase 2 code planning.
 """
 
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 try:
     import torch
@@ -289,6 +291,58 @@ class BpmSentinelNormalizationTests(unittest.TestCase):
 
         params = GenerationParams(bpm=None)
         self.assertIsNone(params.bpm)
+
+
+# ---------------------------------------------------------------------------
+# Fix 6: the lyric-density floor reaches Phase 2 code planning
+# ---------------------------------------------------------------------------
+
+@unittest.skipIf(LLMHandler is None, f"import unavailable: {_IMPORT_ERROR}")
+class LyricDensityPhase2DurationTests(unittest.TestCase):
+    """Dense lyrics must raise the Phase 2 code target, not only saved metadata."""
+
+    _LYRICS = " ".join(["word"] * 480)
+
+    def _run_llm_dit(self, max_duration=None):
+        """Run both LM phases with a 156s CoT duration; return result and codes cfg."""
+        handler = LLMHandler()
+        handler.llm_initialized = True
+        handler.llm_backend = "pt"
+        if max_duration is not None:
+            handler.constrained_processor = SimpleNamespace(max_duration=max_duration)
+        cfgs = []
+
+        def fake_generate(formatted_prompt, cfg=None, **kwargs):
+            cfgs.append(dict(cfg or {}))
+            return "<|audio_code_1|>", "ok"
+
+        with patch.object(handler, "generate_from_formatted_prompt", side_effect=fake_generate), \
+                patch.object(handler, "build_formatted_prompt", return_value="P"), \
+                patch.object(handler, "build_formatted_prompt_with_cot", return_value="P2"), \
+                patch.object(
+                    handler,
+                    "parse_lm_output",
+                    side_effect=[({"duration": 156}, ""), ({}, "<|audio_code_1|>")],
+                ):
+            result = handler.generate_with_stop_condition(
+                caption="melodic rap",
+                lyrics=self._LYRICS,
+                infer_type="llm_dit",
+                progress=lambda *a, **kw: None,
+            )
+        return result, cfgs[-1]
+
+    def test_dense_lyrics_raise_phase2_target_and_metadata(self):
+        """480 rap words need 205s, so the codes phase must be planned for 205s."""
+        result, codes_cfg = self._run_llm_dit()
+        self.assertEqual(205.0, codes_cfg["target_duration"])
+        self.assertEqual(205, result["metadata"]["duration"])
+
+    def test_phase2_floor_stays_within_tier_limit(self):
+        """The floor must not plan more codes than the tier's LM duration limit."""
+        result, codes_cfg = self._run_llm_dit(max_duration=180)
+        self.assertEqual(180.0, codes_cfg["target_duration"])
+        self.assertEqual(180, result["metadata"]["duration"])
 
 
 if __name__ == "__main__":
