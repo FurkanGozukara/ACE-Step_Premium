@@ -127,9 +127,10 @@ def build_empty_model(folder: str | os.PathLike[str], *, dtype: torch.dtype, att
     """Instantiate the folder's ACE-Step model class with meta weights.
 
     The class is instantiated directly instead of through
-    ``AutoModel.from_config``: in Transformers 5.3 ``_from_config`` applies
-    global patches that made a later ``from_pretrained`` of another ACE-Step
-    folder in the same process skip loading almost every weight.
+    ``AutoModel.from_config``, which registers the shared ``AceStepConfig`` in
+    Transformers' ``AutoModel`` registry; a later ``from_pretrained`` of another
+    ACE-Step folder then re-initialized almost every loaded weight (see
+    ``acestep.remote_model_loading``).
     """
 
     from transformers import AutoConfig

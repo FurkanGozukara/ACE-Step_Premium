@@ -63,6 +63,13 @@ their own independent compile behavior.
 
 <img height="600" alt="2" src="https://github.com/user-attachments/assets/f2eed919-c0f0-42d9-b5b7-978f062a1824" />
 
+### 11 October 2026 V7.91 Update
+
+-   Fixed songs coming out as pure noise after switching DiT models in the same app session (for example Turbo BF16 first, then SFT or Base BF16): the newly loaded model's weights were silently reset to random values
+    -   Model weights are now checked against the model file after every load and reloaded automatically if anything is wrong, so a broken model can no longer generate noise silently
+    -   LoRA training model loading got the same protection
+-   To update: get the latest zip file (v7.91), overwrite older files and run the installer
+
 ### 11 October 2026 V7.9 Update
 
 -   New DiT quantization: **INT8 ConvRot** (prequantized, Hadamard-rotated INT8 with Triton INT8 kernels) for all 3 XL models (Turbo, SFT, Base); it replaces the removed FP8 options

@@ -38,6 +38,10 @@ from transformers.models.qwen3.modeling_qwen3 import (
     apply_rotary_pos_emb,
     eager_attention_forward,
 )
+try:
+    from transformers import initialization as init
+except ImportError:  # Transformers < 5 has no guarded init functions
+    from torch.nn import init
 from tqdm import tqdm
 from vector_quantize_pytorch import ResidualFSQ
 
@@ -566,19 +570,25 @@ class AceStepPreTrainedModel(PreTrainedModel):
         """
         Initialize weights for different module types.
 
+        Transformers' guarded init functions skip tensors that ``from_pretrained``
+        already loaded. Writes through ``.data`` bypass that guard, and Transformers
+        5 runs this method over loaded weights whenever it does not treat the class
+        as remote code (a second ACE-Step folder loaded in one process), which
+        reset almost every weight to random init.
+
         TODO: Support separate initialization for encoders and decoders.
         """
         std = self.config.initializer_range
         if isinstance(module, nn.Linear):
-            module.weight.data.normal_(mean=0.0, std=std)
+            init.normal_(module.weight, mean=0.0, std=std)
             if module.bias is not None:
-                module.bias.data.zero_()
+                init.zeros_(module.bias)
         elif isinstance(module, nn.Embedding):
-            module.weight.data.normal_(mean=0.0, std=std)
-            if module.padding_idx is not None:
+            init.normal_(module.weight, mean=0.0, std=std)
+            if module.padding_idx is not None and not getattr(module.weight, "_is_hf_initialized", False):
                 module.weight.data[module.padding_idx].zero_()
         elif isinstance(module, Qwen3RMSNorm):
-            module.weight.data.fill_(1.0)
+            init.ones_(module.weight)
 
 
 class AceStepLyricEncoder(AceStepPreTrainedModel):

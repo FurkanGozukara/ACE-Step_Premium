@@ -19,6 +19,11 @@ from typing import Any, Dict, Optional, Tuple
 
 import torch
 
+from acestep.remote_model_loading import (
+    ensure_checkpoint_weights_loaded,
+    mark_remote_model_class,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -154,6 +159,9 @@ def load_decoder_for_training(
     model = None
     last_err: Optional[Exception] = None
 
+    # All ACE-Step folders share one AceStepConfig; without this a folder loaded
+    # after another one gets its weights re-initialized by Transformers.
+    mark_remote_model_class(model_dir)
     for attn_impl in attn_candidates:
         try:
             model = AutoModel.from_pretrained(
@@ -172,6 +180,7 @@ def load_decoder_for_training(
         raise RuntimeError(
             f"Failed to load model from {model_dir}: {last_err}"
         ) from last_err
+    ensure_checkpoint_weights_loaded(model, model_dir, label="DiT")
 
     # Freeze everything by default -- trainer will unfreeze LoRA params
     for param in model.parameters():

@@ -16,6 +16,17 @@ import gradio as gr
 # The newest entry is rendered open by default.
 CHANGELOG_ENTRIES: list[tuple[str, str]] = [
     (
+        "V7.91 — 11 October 2026 — Fix: Pure Noise After Switching Models",
+        """
+**Fixes songs that came out as pure noise after switching DiT models without restarting the app.**
+
+- **Fixed:** after switching DiT models in the same session (for example generating with Turbo BF16 first, then switching to SFT or Base BF16), the newly loaded model's weights were silently reset to random values, so every song came out as pure noise until the app was restarted.
+- **New safety check:** after every model load the weights are compared with the model file and reloaded automatically if anything is wrong, so a broken model can no longer produce noise silently.
+- LoRA training model loading got the same protection.
+- To update: get the latest zip file, overwrite older files and run the installer.
+""",
+    ),
+    (
         "V7.9 — 11 October 2026 — INT8 ConvRot Models (up to 2x Faster), Smoother Interface, Automatic Downloads",
         """
 **Faster songs with less VRAM thanks to new prequantized INT8 ConvRot models, a much smoother interface, automatic model downloads, and this Version History tab.**

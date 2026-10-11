@@ -16,6 +16,10 @@ from loguru import logger
 from acestep import gpu_config
 from acestep.torch_compile_policy import resolve_inference_compile_policy
 from acestep.torch_compile_runtime import compile_module_forward
+from acestep.remote_model_loading import (
+    ensure_checkpoint_weights_loaded,
+    mark_remote_model_class,
+)
 from acestep.quant.names import INT8_CONVROT_FAST_QUANTIZATION, is_int8_convrot_mode
 from .init_service_loader_components import InitServiceLoaderComponentsMixin
 
@@ -651,6 +655,9 @@ class InitServiceLoaderMixin(InitServiceLoaderComponentsMixin):
             attn_candidates,
             self._runtime_telemetry_details(device),
         )
+        # All ACE-Step folders share one AceStepConfig; without this a folder loaded
+        # after another one gets its weights re-initialized by Transformers.
+        mark_remote_model_class(model_checkpoint_path)
         loaded_directly = False
         for candidate in attn_candidates:
             direct_attempts = [True, False] if direct_device_load else [False]
@@ -708,6 +715,7 @@ class InitServiceLoaderMixin(InitServiceLoaderComponentsMixin):
             raise RuntimeError(
                 f"Failed to load model with attention implementations {attn_candidates}: {last_attn_error}"
             ) from last_attn_error
+        ensure_checkpoint_weights_loaded(self.model, model_checkpoint_path, label="DiT")
 
         self.model.config._attn_implementation = attn_implementation
         self.config = self.model.config
