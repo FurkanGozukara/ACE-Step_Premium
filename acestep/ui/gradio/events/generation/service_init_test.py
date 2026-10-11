@@ -308,17 +308,24 @@ class QuantizationSelectionTests(unittest.TestCase):
         return service_init
 
     def test_select_quantization_value_uses_dynamic_mode_for_pre_ampere_cuda(self):
-        """It selects ``w8a8_dynamic`` for pre-Ampere CUDA devices."""
+        """TorchAO INT8 weight-only becomes ``w8a8_dynamic`` on pre-Ampere CUDA; INT8 ConvRot stays."""
         module = self._import_module()
 
         with patch("torch.cuda.is_available", return_value=True), \
                 patch("torch.cuda.get_device_capability", return_value=(6, 1)):
             self.assertEqual(
                 module._select_quantization_value(
-                    quantization_enabled=True,
+                    quantization_enabled="int8_weight_only",
                     device="cuda",
                 ),
                 "w8a8_dynamic",
+            )
+            self.assertEqual(
+                module._select_quantization_value(
+                    quantization_enabled=True,
+                    device="cuda",
+                ),
+                "int8_convrot",
             )
 
     def test_select_quantization_value_keeps_default_when_torch_import_fails(self):
@@ -340,7 +347,7 @@ class QuantizationSelectionTests(unittest.TestCase):
             with patch("builtins.__import__", side_effect=fake_import):
                 self.assertEqual(
                     module._select_quantization_value(
-                        quantization_enabled=True,
+                        quantization_enabled="int8_weight_only",
                         device="cuda",
                     ),
                     "int8_weight_only",
@@ -387,11 +394,11 @@ class QuantizationSelectionTests(unittest.TestCase):
             offload_to_cpu=False,
             offload_dit_to_cpu=False,
             compile_model=False,
-            quantization="fp8_scaled",
+            quantization="int8_convrot",
         )
 
         _, call_kwargs = dit_handler.initialize_service.call_args
-        self.assertEqual(call_kwargs.get("quantization"), "fp8_scaled")
+        self.assertEqual(call_kwargs.get("quantization"), "int8_convrot")
 
 if __name__ == "__main__":
     unittest.main()

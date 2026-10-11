@@ -53,7 +53,7 @@ class TrainingDatasetVramPayloadTests(unittest.TestCase):
         )
 
         self.assertEqual("model-a", dit_params["config_path"])
-        self.assertEqual("fp8_scaled", dit_params["quantization"])
+        self.assertEqual("int8_convrot", dit_params["quantization"])
         self.assertTrue(dit_params["offload_dit_to_cpu"])
         self.assertEqual("acestep-5Hz-lm-0.6B", llm_params["lm_model_path"])
         self.assertEqual("pt", llm_params["backend"])

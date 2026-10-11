@@ -6,16 +6,23 @@ from typing import Any
 
 from loguru import logger
 
+from acestep.quant.names import INT8_CONVROT_FAST_QUANTIZATION, INT8_CONVROT_QUANTIZATION
+
 
 QUANTIZATION_CHOICES = [
-    ("Disabled", "none"),
+    ("Disabled (BF16)", "none"),
+    ("INT8 ConvRot - best quality (prequantized, about 2x faster)", INT8_CONVROT_QUANTIZATION),
+    ("INT8 ConvRot - fastest (prequantized, about 2.3x faster)", INT8_CONVROT_FAST_QUANTIZATION),
+    ("INT8 weight-only (torchao)", "int8_weight_only"),
     ("INT4 weight-only (experimental)", "int4_weight_only"),
-    ("INT8 weight-only", "int8_weight_only"),
-    ("INT8 ConvRot cache (rotation)", "int8_convrot"),
-    ("FP8 weight-only", "fp8_weight_only"),
-    ("FP8 scaled cache", "fp8_scaled"),
-    ("W8A8 dynamic", "w8a8_dynamic"),
+    ("W8A8 dynamic (torchao)", "w8a8_dynamic"),
 ]
+
+# Removed modes stored in older presets, settings and generation metadata.
+LEGACY_QUANTIZATION_VALUES = {
+    "fp8_scaled": INT8_CONVROT_QUANTIZATION,
+    "fp8_weight_only": INT8_CONVROT_QUANTIZATION,
+}
 
 
 def default_quantization_value(value: Any) -> str:
@@ -24,8 +31,9 @@ def default_quantization_value(value: Any) -> str:
     if value in (None, False, "", "none", "null"):
         return "none"
     if value is True:
-        return "int8_weight_only"
+        return INT8_CONVROT_QUANTIZATION
     normalized = str(value).strip().lower()
+    normalized = LEGACY_QUANTIZATION_VALUES.get(normalized, normalized)
     allowed = {choice_value for _, choice_value in QUANTIZATION_CHOICES}
     return normalized if normalized in allowed else "none"
 

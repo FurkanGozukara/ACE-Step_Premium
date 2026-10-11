@@ -74,6 +74,10 @@ from acestep.ui.gradio.events.generation.audio_format_options import (
 from acestep.ui.gradio.events.dcw_defaults import get_dcw_defaults_for_think
 from acestep.ui.gradio.events.generation.quantization import default_quantization_value
 from acestep.ui.gradio.events.results.output_manager import get_results_dir
+from acestep.sam_audio_segment.vram_presets import (
+    normalize_sam_quantization,
+    normalize_sam_vram_preset,
+)
 from acestep.ui.gradio.premium_preset_defaults import ADDITIONAL_DEFAULT_PRESET_VALUES
 from acestep.ui.gradio.premium_preset_schema import (
     ADDITIONAL_PRESET_COMPONENT_KEYS,
@@ -1145,6 +1149,13 @@ def _payload_to_component_updates(
                 value = _safe_file_upload_value(value)
             if key in {"quantization_checkbox", "simple_quantization"}:
                 value = default_quantization_value(value)
+            if key == "lora_base_quantization" and str(value or "").strip().casefold() == "fp8 scaled":
+                # The scaled-FP8 frozen base was replaced by INT8 ConvRot.
+                value = "INT8 ConvRot"
+            if key == "sam_quantization":
+                value = normalize_sam_quantization(value)
+            if key == "sam_vram_preset" and value:
+                value = normalize_sam_vram_preset(value)
             if key in GPU_TIER_PRESET_KEYS:
                 updates.append(gr.update(value=_coerce_gpu_tier_preset_value(value)))
                 continue

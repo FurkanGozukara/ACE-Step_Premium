@@ -120,7 +120,10 @@ class PremiumFeaturesTests(unittest.TestCase):
         self.assertFalse((Path(tmp_dir) / "premium_system_presets").exists())
 
     def test_user_preset_saves_and_loads_simple_model_selector(self) -> None:
-        """User presets should still override GPU defaults when loaded."""
+        """User presets should still override GPU defaults when loaded.
+
+        The preset stores the removed ``fp8_scaled`` mode, which loads as INT8 ConvRot.
+        """
         with self._with_project_root() as tmp_dir:
             original = self._set_project_root(tmp_dir)
             keys = premium_features.get_preset_component_keys()
@@ -141,8 +144,8 @@ class PremiumFeaturesTests(unittest.TestCase):
         self.assertEqual(remembered, "turbo fp8")
         self.assertEqual(loaded["config_path"], DEFAULT_TURBO_DIT_MODEL)
         self.assertEqual(loaded["simple_model_dropdown"], DEFAULT_TURBO_DIT_MODEL)
-        self.assertEqual(loaded["quantization_checkbox"], "fp8_scaled")
-        self.assertEqual(loaded["simple_quantization"], "fp8_scaled")
+        self.assertEqual(loaded["quantization_checkbox"], "int8_convrot")
+        self.assertEqual(loaded["simple_quantization"], "int8_convrot")
         self.assertEqual(
             updates[keys.index("simple_model_dropdown")].get("value"),
             DEFAULT_TURBO_DIT_MODEL,
@@ -792,8 +795,8 @@ class PremiumFeaturesTests(unittest.TestCase):
             values[keys.index("tier_dropdown")] = "tier6b"
             values[keys.index("offload_to_cpu_checkbox")] = True
             values[keys.index("offload_dit_to_cpu_checkbox")] = False
-            values[keys.index("quantization_checkbox")] = "fp8_scaled"
-            values[keys.index("simple_quantization")] = "fp8_scaled"
+            values[keys.index("quantization_checkbox")] = "int8_convrot"
+            values[keys.index("simple_quantization")] = "int8_convrot"
             values[keys.index("lm_model_path")] = "acestep-5Hz-lm-1.7B"
             values[keys.index("backend_dropdown")] = "pt"
             values[keys.index("init_llm_checkbox")] = True
@@ -816,8 +819,8 @@ class PremiumFeaturesTests(unittest.TestCase):
             "tier6b",
         )
         self.assertEqual(updates[keys.index("offload_to_cpu_checkbox")].get("value"), True)
-        self.assertEqual(updates[keys.index("quantization_checkbox")].get("value"), "fp8_scaled")
-        self.assertEqual(updates[keys.index("simple_quantization")].get("value"), "fp8_scaled")
+        self.assertEqual(updates[keys.index("quantization_checkbox")].get("value"), "int8_convrot")
+        self.assertEqual(updates[keys.index("simple_quantization")].get("value"), "int8_convrot")
         self.assertEqual(updates[keys.index("lm_model_path")].get("value"), "acestep-5Hz-lm-1.7B")
         self.assertEqual(updates[keys.index("inference_steps")].get("value"), 88)
         self.assertEqual(updates[keys.index("guidance_scale")].get("value"), 8.5)
@@ -937,7 +940,7 @@ class PremiumFeaturesTests(unittest.TestCase):
             "lora_offload_non_decoder": False,
             "lora_keep_frozen_bf16": True,
             "lora_compile_model": True,
-            "lora_base_quantization": "FP8 scaled",
+            "lora_base_quantization": "INT8 ConvRot",
             "lora_empty_cache_every_n_steps": 19,
             "lora_sample_enabled": True,
             "lora_sample_every_n_epochs": 4,

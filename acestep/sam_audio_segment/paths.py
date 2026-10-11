@@ -10,7 +10,14 @@ DEFAULT_MODELS_DIR = PROJECT_ROOT / "models"
 DEFAULT_OUTPUTS_DIR = PROJECT_ROOT / "outputs"
 RUN_PREFIX = "sam_audio"
 BF16_MODEL_NAME = "SAM-Audio-Large-BF16.safetensors"
+INT8_MODEL_NAME = "SAM-Audio-Large-INT8-ConvRot.safetensors"
 FP32_MODEL_NAME = "SAM-Audio-Large.pt"
+
+
+def int8_model_path() -> Path:
+    """Return the prequantized INT8 ConvRot SAM-Audio checkpoint path."""
+
+    return DEFAULT_MODELS_DIR / INT8_MODEL_NAME
 
 
 def default_model_path() -> Path:

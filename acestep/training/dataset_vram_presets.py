@@ -28,7 +28,7 @@ _PRESETS: dict[str, dict[str, dict[str, dict[str, Any]]]] = {
             "dit": {
                 "offload_to_cpu": True,
                 "offload_dit_to_cpu": True,
-                "quantization": "fp8_scaled",
+                "quantization": "int8_convrot",
                 "compile_model": False,
             },
             "llm": {

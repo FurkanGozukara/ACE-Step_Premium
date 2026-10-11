@@ -17,7 +17,10 @@ from ..generation.cancel_actions import (
     CANCEL_CONFIRM_JS,
     request_generation_cancel_from_ui,
 )
-from ..generation.model_config import negative_prompt_update_for_path
+from ..generation.model_config import (
+    model_download_note,
+    negative_prompt_update_for_path,
+)
 from ..generation.quantization import default_quantization_value
 from ...premium_features import (
     SIMPLE_MODEL_CHOICES,
@@ -772,6 +775,9 @@ def _apply_simple_model_change(
             "50-step CFG quality defaults with 5Hz LM Thinking metadata and shift 3.0. "
             "GPU presets remain the XL 4B profile."
         )
+    download_note = model_download_note(selected_model)
+    if download_note:
+        status = f"{status}\n{download_note}"
     return (
         gr.update(value=selected_model),
         *model_updates,

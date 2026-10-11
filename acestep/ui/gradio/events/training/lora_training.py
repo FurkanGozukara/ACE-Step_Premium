@@ -59,10 +59,13 @@ def _as_nonnegative_int(value, default: int) -> int:
     return max(0, parsed)
 
 
-def _uses_fp8_scaled(base_quantization: str) -> bool:
-    """Return whether the selected frozen-base quantization is scaled FP8."""
+def _uses_int8_base(base_quantization: str) -> bool:
+    """Return whether the selected frozen-base quantization is INT8 ConvRot.
 
-    return str(base_quantization or "").strip().casefold() == "fp8 scaled"
+    "FP8 scaled" (removed) comes from older presets and maps to INT8 ConvRot.
+    """
+
+    return str(base_quantization or "").strip().casefold() in {"int8 convrot", "fp8 scaled"}
 
 
 def _as_float(value, default: float) -> float:
@@ -504,7 +507,7 @@ def start_training(
             save_every_n_epochs=_as_nonnegative_int(save_every_n_epochs, 10),
             seed=training_seed, output_dir=lora_output_dir,
             lora_name=normalized_lora_name,
-            use_fp8=_uses_fp8_scaled(base_quantization),
+            use_int8_base=_uses_int8_base(base_quantization),
             gradient_checkpointing=_as_bool(gradient_checkpointing),
             activation_cpu_offload=_as_bool(activation_cpu_offload),
             offload_non_decoder=_as_bool(offload_non_decoder),

@@ -5,12 +5,18 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from acestep.quant.names import INT8_CONVROT_QUANTIZATION
+
 SAM_VRAM_PRESET_32GB = "32gb_quality"
 SAM_VRAM_PRESET_24GB = "24gb_balanced"
-SAM_VRAM_PRESET_16GB = "16gb_fp8"
-SAM_VRAM_PRESET_12GB = "12gb_lite_fp8"
-SAM_VRAM_PRESET_10GB = "10gb_lite_fp8"
+SAM_VRAM_PRESET_16GB = "16gb_normal"
+SAM_VRAM_PRESET_12GB = "12gb_lite_int8"
+SAM_VRAM_PRESET_10GB = "10gb_lite_int8"
 SAM_VRAM_PRESET_8GB = "8gb_cpu_lite"
+
+SAM_QUANTIZATION_VALUES: tuple[str, ...] = ("none", INT8_CONVROT_QUANTIZATION)
+# The scaled-FP8 cache was replaced by the prequantized INT8 ConvRot checkpoint.
+_LEGACY_QUANTIZATION = {"fp8_scaled": INT8_CONVROT_QUANTIZATION}
 
 SAM_VRAM_PRESET_MEASURED_PEAK_GIB: dict[str, float] = {
     # Max-of-3 measured on 2026-06-21 with Windows_Start_App.bat, browser/Gradio
@@ -18,8 +24,11 @@ SAM_VRAM_PRESET_MEASURED_PEAK_GIB: dict[str, float] = {
     SAM_VRAM_PRESET_32GB: 24.527,
     SAM_VRAM_PRESET_24GB: 17.570,
     SAM_VRAM_PRESET_16GB: 12.137,
-    SAM_VRAM_PRESET_12GB: 9.348,
-    SAM_VRAM_PRESET_10GB: 9.348,
+    # Re-measured 2026-10-11 with INT8 ConvRot: NVML GPU0 peak of the SAM
+    # subprocess, full song, max-of-3 on an idle GPU. The same harness gave
+    # 9.36 GiB for the removed FP8 cache, matching its 9.35 GiB app measurement.
+    SAM_VRAM_PRESET_12GB: 7.202,
+    SAM_VRAM_PRESET_10GB: 7.202,
 }
 
 SAM_VRAM_PRESET_CHOICES: tuple[tuple[str, str], ...] = (
@@ -36,11 +45,11 @@ SAM_VRAM_PRESET_CHOICES: tuple[tuple[str, str], ...] = (
         SAM_VRAM_PRESET_16GB,
     ),
     (
-        "12GB Normal Quality - 10s GPU chunks (peak 9.3GiB)",
+        "12GB Normal Quality - INT8, 10s GPU chunks (peak 7.2GiB)",
         SAM_VRAM_PRESET_12GB,
     ),
     (
-        "10GB Normal Quality - 10s GPU chunks (peak 9.3GiB)",
+        "10GB Normal Quality - INT8, 10s GPU chunks (peak 7.2GiB)",
         SAM_VRAM_PRESET_10GB,
     ),
     ("8GB Normal Quality - CPU safe", SAM_VRAM_PRESET_8GB),
@@ -93,7 +102,7 @@ _PRESETS: dict[str, dict[str, Any]] = {
         "chunk_overlap_seconds": 5.0,
     },
     SAM_VRAM_PRESET_12GB: {
-        "quantization": "fp8_scaled",
+        "quantization": INT8_CONVROT_QUANTIZATION,
         "attention_backend": "auto",
         "reranking_candidates": 1,
         "ranker_mode": "none",
@@ -108,7 +117,7 @@ _PRESETS: dict[str, dict[str, Any]] = {
         "chunk_overlap_seconds": 5.0,
     },
     SAM_VRAM_PRESET_10GB: {
-        "quantization": "fp8_scaled",
+        "quantization": INT8_CONVROT_QUANTIZATION,
         "attention_backend": "auto",
         "reranking_candidates": 1,
         "ranker_mode": "none",
@@ -142,6 +151,9 @@ _PRESETS: dict[str, dict[str, Any]] = {
 _LEGACY_ALIASES = {
     "16gb_low": SAM_VRAM_PRESET_16GB,
     "fp8_scaled": SAM_VRAM_PRESET_16GB,
+    "16gb_fp8": SAM_VRAM_PRESET_16GB,
+    "12gb_lite_fp8": SAM_VRAM_PRESET_12GB,
+    "10gb_lite_fp8": SAM_VRAM_PRESET_10GB,
 }
 
 
@@ -151,6 +163,14 @@ def get_sam_vram_preset(name: object) -> dict[str, Any]:
     return deepcopy(
         _PRESETS.get(normalize_sam_vram_preset(name), _PRESETS[SAM_VRAM_PRESET_24GB])
     )
+
+
+def normalize_sam_quantization(value: object, fallback: str = "none") -> str:
+    """Return a supported SAM-Audio quantization, mapping removed modes."""
+
+    normalized = str(value or "").strip()
+    normalized = _LEGACY_QUANTIZATION.get(normalized, normalized)
+    return normalized if normalized in SAM_QUANTIZATION_VALUES else fallback
 
 
 def normalize_sam_vram_preset(name: object) -> str:

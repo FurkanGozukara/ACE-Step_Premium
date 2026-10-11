@@ -39,7 +39,7 @@ class LoraVramPresetTests(unittest.TestCase):
         self.assertTrue(preset["gradient_checkpointing"])
         self.assertTrue(preset["activation_cpu_offload"])
         self.assertEqual("adamw8bit", preset["optimizer_type"])
-        self.assertEqual("FP8 scaled", preset["base_quantization"])
+        self.assertEqual("INT8 ConvRot", preset["base_quantization"])
 
     def test_8_to_10gb_preset_uses_lowest_measured_rank(self) -> None:
         """The 12 GB saver preset should use the lowest measured working LoRA rank."""
@@ -49,7 +49,7 @@ class LoraVramPresetTests(unittest.TestCase):
         self.assertEqual(16, preset["lora_rank"])
         self.assertEqual(128, preset["lora_alpha"])
         self.assertTrue(preset["activation_cpu_offload"])
-        self.assertEqual("FP8 scaled", preset["base_quantization"])
+        self.assertEqual("INT8 ConvRot", preset["base_quantization"])
         self.assertFalse(preset["compile_model"])
 
     def test_all_presets_keep_alpha_128(self) -> None:

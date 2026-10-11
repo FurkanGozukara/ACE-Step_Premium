@@ -5,10 +5,12 @@ from __future__ import annotations
 import os
 from typing import Optional, Sequence
 
+from acestep.hf_model_downloader_bridge import run_hf_model_downloader
 from acestep.model_downloader import (
     DEFAULT_LM_MODEL,
     DEFAULT_PREMIUM_DIT_MODEL,
     GENERATED_BF16_DIT_SOURCE_MODELS,
+    INSTALLER_DOWNLOAD_MODEL_KEYS,
     MAIN_MODEL_REPO,
     SUBMODEL_REGISTRY,
     resolve_existing_model_name,
@@ -145,6 +147,15 @@ def ensure_model_downloaded(model_name: str, checkpoint_dir: str) -> str:
     if os.path.exists(model_path) and os.listdir(model_path):
         print(f"[Model Download] Model {model_name} already exists at {model_path}")
         return model_path
+
+    if model_name in INSTALLER_DOWNLOAD_MODEL_KEYS:
+        installer_result = run_hf_model_downloader([model_name], checkpoint_dir)
+        if installer_result is not None:
+            success, message = installer_result
+            if not success:
+                raise RuntimeError(message)
+            print(f"[Model Download] {message}")
+            return model_path
 
     if model_name in GENERATED_BF16_DIT_SOURCE_MODELS:
         source_model = GENERATED_BF16_DIT_SOURCE_MODELS[model_name]

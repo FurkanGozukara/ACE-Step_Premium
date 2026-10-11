@@ -64,7 +64,7 @@ from acestep.training.timestep_schedule import build_shifted_timestep_schedule
 from acestep.training_v2.timestep_sampling import apply_cfg_dropout, sample_timesteps
 from acestep.torch_compile_runtime import compile_module_forward
 from acestep.training.vram_optimizations import (
-    apply_training_fp8_scaled,
+    apply_training_int8_base,
     cast_training_parameter_dtypes,
     cuda_peak_gb,
     offload_handler_training_modules,
@@ -78,6 +78,19 @@ def _named_lora_epoch(training_config: TrainingConfig, epoch: int) -> str:
     """Return the configured LoRA artifact basename for an epoch."""
 
     return lora_epoch_name(getattr(training_config, "lora_name", "lora"), epoch)
+
+
+def _uses_int8_base(training_config: TrainingConfig) -> bool:
+    """Return whether frozen base weights are stored as INT8 ConvRot.
+
+    ``use_fp8`` is the removed scaled-FP8 option; older configs that set it
+    get the INT8 ConvRot base, which uses the same VRAM with lower error.
+    """
+
+    return bool(
+        getattr(training_config, "use_int8_base", False)
+        or getattr(training_config, "use_fp8", False)
+    )
 
 
 def _adapter_display_name(training_config: TrainingConfig) -> str:
@@ -856,25 +869,16 @@ class LoRATrainer:
                 if moved:
                     yield 0, 0.0, f"Offloaded unused modules to CPU: {', '.join(moved)}"
 
-            if getattr(self.training_config, "use_fp8", False):
+            if _uses_int8_base(self.training_config):
                 try:
-                    checkpoint_path = None
-                    last_init = getattr(self.dit_handler, "last_init_params", None) or {}
-                    if last_init.get("project_root") and last_init.get("resolved_config_path"):
-                        checkpoint_path = os.path.join(
-                            str(last_init["project_root"]),
-                            "models",
-                            str(last_init["resolved_config_path"]),
-                        )
-                    msg = apply_training_fp8_scaled(
+                    msg = apply_training_int8_base(
                         self.module.model,
-                        checkpoint_path=checkpoint_path,
                         device=self.module.device,
                     )
-                    yield 0, 0.0, f"FP8 scaled base weights enabled: {msg}"
+                    yield 0, 0.0, f"INT8 ConvRot base weights enabled: {msg}"
                 except Exception as exc:
-                    logger.exception("Failed to apply FP8 scaled training quantization")
-                    yield 0, 0.0, f"FP8 scaled base weights unavailable: {exc}"
+                    logger.exception("Failed to apply INT8 ConvRot training base weights")
+                    yield 0, 0.0, f"INT8 ConvRot base weights unavailable: {exc}"
 
             if getattr(self.training_config, "gradient_checkpointing", True):
                 ckpt_enabled, cache_disabled, input_grads_enabled = (
@@ -983,7 +987,7 @@ class LoRATrainer:
         # frozen base decoder to fp32 unless the user disables the VRAM saver.
         if (
             getattr(self.training_config, "keep_frozen_base_in_compute_dtype", True)
-            or getattr(self.training_config, "use_fp8", False)
+            or _uses_int8_base(self.training_config)
         ):
             casted_trainable, casted_frozen = cast_training_parameter_dtypes(
                 self.module.model.decoder,

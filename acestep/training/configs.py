@@ -119,6 +119,9 @@ class TrainingConfig:
     weight_decay: float = 0.01
     max_grad_norm: float = 1.0
     mixed_precision: str = "bf16"
+    # Store frozen decoder Linear weights as INT8 ConvRot (about half the base VRAM).
+    use_int8_base: bool = False
+    # Removed scaled-FP8 base option; kept so older callers and configs map to INT8.
     use_fp8: bool = False
     gradient_checkpointing: bool = True
     activation_cpu_offload: bool = False
@@ -187,6 +190,9 @@ class TrainingConfig:
     sample_generation_settings: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        if self.use_fp8:
+            self.use_int8_base = True
+            self.use_fp8 = False
         if not 0.0 <= self.val_split < 1.0:
             raise ValueError("val_split must be in [0.0, 1.0).")
         if str(self.optimizer_type).lower() not in {"adamw", "adamw8bit", "adafactor"}:
@@ -226,7 +232,7 @@ class TrainingConfig:
             "weight_decay": self.weight_decay,
             "max_grad_norm": self.max_grad_norm,
             "mixed_precision": self.mixed_precision,
-            "use_fp8": self.use_fp8,
+            "use_int8_base": self.use_int8_base,
             "gradient_checkpointing": self.gradient_checkpointing,
             "activation_cpu_offload": self.activation_cpu_offload,
             "offload_non_decoder": self.offload_non_decoder,

@@ -296,7 +296,7 @@ class SimpleCreateWiringStatusTests(unittest.TestCase):
             {"value": True},  # offload_to_cpu
             {"value": False},  # offload_dit_to_cpu
             {"value": False},  # compile
-            {"value": "fp8_scaled"},  # quantization
+            {"value": "int8_convrot"},  # quantization
             {"value": "pt"},  # backend
             {"value": "acestep-5Hz-lm-4B"},  # LM model
             {"value": True},  # init LM
@@ -314,8 +314,8 @@ class SimpleCreateWiringStatusTests(unittest.TestCase):
 
         self.assertEqual(result[0].get("value"), "tier6b")
         self.assertEqual(result[1].get("value"), True)
-        self.assertEqual(result[4].get("value"), "fp8_scaled")
-        self.assertEqual(result[5].get("value"), "fp8_scaled")
+        self.assertEqual(result[4].get("value"), "int8_convrot")
+        self.assertEqual(result[5].get("value"), "int8_convrot")
         self.assertEqual(result[7].get("value"), "acestep-5Hz-lm-4B")
         self.assertEqual(result[12].get("value"), 1)
         self.assertEqual(result[13].get("maximum"), 480.0)

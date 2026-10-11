@@ -127,11 +127,11 @@ class TrainingLoraVramPresetUiTests(unittest.TestCase):
         expected_values = {
             LORA_VRAM_PRESET_8_TO_10GB: [
                 16, 128, True, True, True, True, False, "adamw8bit",
-                *optimizer_defaults, "constant", "FP8 scaled", 5,
+                *optimizer_defaults, "constant", "INT8 ConvRot", 5,
             ],
             LORA_VRAM_PRESET_10GB_PLUS: [
                 32, 128, True, True, True, True, False, "adamw8bit",
-                *optimizer_defaults, "constant", "FP8 scaled", 5,
+                *optimizer_defaults, "constant", "INT8 ConvRot", 5,
             ],
             LORA_VRAM_PRESET_12_TO_16GB: [
                 64, 128, True, False, True, True, False, "adamw8bit",
@@ -164,7 +164,7 @@ class TrainingLoraVramPresetUiTests(unittest.TestCase):
 
         self.assertEqual(30, len(updates))
         self.assertEqual(16, updates[0]["value"])
-        self.assertEqual("FP8 scaled", updates[28]["value"])
+        self.assertEqual("INT8 ConvRot", updates[28]["value"])
 
 
 if __name__ == "__main__":

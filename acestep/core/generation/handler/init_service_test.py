@@ -312,16 +312,16 @@ class InitServiceMixinTests(unittest.TestCase):
         self.assertEqual(quantization, "int8_weight_only")
         self.assertFalse(mlx_compile_requested)
 
-    def test_configure_initialize_runtime_keeps_lm_compile_for_fp8_scaled(self):
-        """DiT FP8 does not disable the independent selective LM compile request."""
+    def test_configure_initialize_runtime_keeps_lm_compile_for_int8_convrot(self):
+        """DiT INT8 ConvRot does not disable the independent selective LM compile request."""
         host = _Host(project_root="K:/fake_root", device="cuda")
         compile_model, quantization, mlx_compile_requested = host._configure_initialize_runtime(
             device="cuda",
             compile_model=True,
-            quantization="fp8_scaled",
+            quantization="int8_convrot",
         )
         self.assertTrue(compile_model)
-        self.assertEqual(quantization, "fp8_scaled")
+        self.assertEqual(quantization, "int8_convrot")
         self.assertFalse(mlx_compile_requested)
 
     def test_resolve_initialize_device_requested_cuda_falls_back_to_cpu(self):
@@ -406,8 +406,8 @@ class InitServiceMixinTests(unittest.TestCase):
             ("ERROR: Failed to download DiT model 'acestep-v15-turbo': boom", False),
         )
 
-    def test_ensure_models_present_reports_missing_bf16_and_legacy_fallback(self):
-        """It errors when both a generated BF16 folder and its source fallback are missing."""
+    def test_ensure_models_present_auto_downloads_missing_bf16_model(self):
+        """It downloads a missing BF16 DiT instead of failing on the absent folder."""
         host = _Host(project_root="K:/fake_root", device="cpu")
         with patch.object(INIT_SERVICE_DOWNLOADS_MODULE, "check_model_exists", return_value=False):
             with patch.object(
@@ -418,7 +418,34 @@ class InitServiceMixinTests(unittest.TestCase):
                 with patch.object(
                     INIT_SERVICE_DOWNLOADS_MODULE,
                     "ensure_dit_model",
+                    return_value=(True, "ok"),
                 ) as ensure_dit:
+                    result = host._ensure_models_present(
+                        checkpoint_path=Path("K:/fake_root/checkpoints"),
+                        config_path="ACEStep_1_5_XL_SFT_BF16",
+                        prefer_source=None,
+                    )
+        self.assertIsNone(result)
+        ensure_dit.assert_called_once_with(
+            "ACEStep_1_5_XL_SFT_BF16",
+            Path("K:/fake_root/checkpoints"),
+            prefer_source=None,
+        )
+
+    def test_ensure_models_present_reports_failed_bf16_download_and_legacy_fallback(self):
+        """It reports the download failure and the missing older source folder."""
+        host = _Host(project_root="K:/fake_root", device="cpu")
+        with patch.object(INIT_SERVICE_DOWNLOADS_MODULE, "check_model_exists", return_value=False):
+            with patch.object(
+                INIT_SERVICE_DOWNLOADS_MODULE,
+                "check_shared_main_components_exist",
+                return_value=True,
+            ):
+                with patch.object(
+                    INIT_SERVICE_DOWNLOADS_MODULE,
+                    "ensure_dit_model",
+                    return_value=(False, "boom"),
+                ):
                     result = host._ensure_models_present(
                         checkpoint_path=Path("K:/fake_root/checkpoints"),
                         config_path="ACEStep_1_5_XL_Turbo_BF16",
@@ -427,13 +454,12 @@ class InitServiceMixinTests(unittest.TestCase):
         self.assertEqual(
             result,
             (
-                "ERROR: DiT model 'ACEStep_1_5_XL_Turbo_BF16' was not found. "
+                "ERROR: Failed to download DiT model 'ACEStep_1_5_XL_Turbo_BF16': boom\n"
                 "Also checked older compatible folder 'acestep-v15-xl-turbo', "
                 "but it is missing or has no model weights.",
                 False,
             ),
         )
-        ensure_dit.assert_not_called()
 
     def test_build_initialize_status_message_reports_mlx_compile_label(self):
         """It renders the mx.compile label when MLX compile redirection is active."""
@@ -1202,7 +1228,6 @@ class InitServiceMixinTests(unittest.TestCase):
             for quantization in (
                 "int8_weight_only",
                 "int4_weight_only",
-                "fp8_weight_only",
                 "w8a8_dynamic",
             ):
                 cache_info = host._dit_quantization_cache_info(

@@ -31,7 +31,7 @@ class SimpleCreatePageTests(unittest.TestCase):
 
         self.assertEqual("tier6a", controls["simple_tier_dropdown"].value)
         self.assertEqual(480, controls["simple_duration"].maximum)
-        self.assertEqual("int8_weight_only", controls["simple_quantization"].value)
+        self.assertEqual("int8_convrot", controls["simple_quantization"].value)
         self.assertEqual("heun", controls["simple_sampler_mode"].value)
         self.assertEqual("Sampler Mode", controls["simple_sampler_mode"].label)
         self.assertEqual(

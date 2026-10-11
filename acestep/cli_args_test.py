@@ -24,12 +24,16 @@ class ParseQuantizationArgTests(unittest.TestCase):
         self.assertEqual("int8_weight_only", parse_quantization_arg("INT8_WEIGHT_ONLY"))
         self.assertEqual("int4_weight_only", parse_quantization_arg("int4_weight_only"))
         self.assertEqual("int4_weight_only", parse_quantization_arg(" INT4 "))
-        self.assertEqual("fp8_weight_only", parse_quantization_arg("fp8_weight_only"))
-        self.assertEqual("fp8_weight_only", parse_quantization_arg(" FP8_Weight_Only "))
-        self.assertEqual("fp8_scaled", parse_quantization_arg("fp8_scaled"))
-        self.assertEqual("fp8_scaled", parse_quantization_arg(" FP8_Scaled "))
+        self.assertEqual("int8_convrot", parse_quantization_arg("int8_convrot"))
+        self.assertEqual("int8_convrot", parse_quantization_arg(" ConvRot "))
+        self.assertEqual("int8_convrot_fast", parse_quantization_arg("INT8-ConvRot-Fast"))
         self.assertEqual("w8a8_dynamic", parse_quantization_arg("w8a8_dynamic"))
         self.assertEqual("w8a8_dynamic", parse_quantization_arg(" W8A8_Dynamic "))
+
+    def test_maps_removed_fp8_modes_to_int8_convrot(self) -> None:
+        """Removed FP8 modes from older scripts select INT8 ConvRot."""
+        self.assertEqual("int8_convrot", parse_quantization_arg(" FP8_Weight_Only "))
+        self.assertEqual("int8_convrot", parse_quantization_arg("fp8_scaled"))
 
     def test_raises_for_invalid_value(self) -> None:
         """It raises ``ArgumentTypeError`` for unsupported values."""

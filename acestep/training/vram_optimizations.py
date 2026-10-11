@@ -83,26 +83,18 @@ def cast_training_parameter_dtypes(
     return trainable_casted, frozen_casted
 
 
-def apply_training_fp8_scaled(
+def apply_training_int8_base(
     model: nn.Module,
     *,
-    checkpoint_path: str | None,
     device: str | torch.device,
 ) -> str:
-    """Apply scaled FP8 to frozen decoder linears for LoRA training."""
+    """Store frozen decoder Linear weights as INT8 ConvRot for LoRA training."""
 
-    from acestep.core.generation.handler.fp8_scaled_quantization import (
-        apply_fp8_scaled_quantization,
-    )
+    from acestep.quant.training_int8 import apply_int8_convrot_base
 
-    apply_fp8_scaled_quantization(
-        model,
-        checkpoint_path=checkpoint_path,
-        device=device,
-        skip_trainable=True,
-    )
+    converted = apply_int8_convrot_base(model, device)
     _release_cuda_cache()
-    return "Applied scaled FP8 to frozen decoder Linear weights"
+    return f"Stored {converted} frozen decoder Linear weights as INT8 ConvRot"
 
 
 @contextmanager

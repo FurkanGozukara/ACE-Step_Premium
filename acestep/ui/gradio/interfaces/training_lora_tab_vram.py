@@ -41,8 +41,9 @@ def build_lora_vram_controls() -> dict[str, object]:
             )
             lora_base_quantization = gr.Dropdown(
                 label="Frozen base quantization",
-                choices=["Disabled", "FP8 scaled"],
+                choices=["Disabled", "INT8 ConvRot"],
                 value=lora_vram_defaults["base_quantization"],
+                info="INT8 ConvRot stores the frozen DiT weights in about half the VRAM.",
             )
 
         lora_empty_cache_every_n_steps = gr.Slider(

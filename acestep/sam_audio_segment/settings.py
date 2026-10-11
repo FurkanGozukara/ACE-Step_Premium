@@ -22,7 +22,11 @@ from acestep.audio_processing.auto_editor_trim_settings import (
 from .attention import normalize_attention_backend
 from .prompt_presets import DEFAULT_PROMPT
 from .ranker_availability import normalize_ranker_mode
-from .vram_presets import get_sam_vram_preset, normalize_sam_vram_preset
+from .vram_presets import (
+    get_sam_vram_preset,
+    normalize_sam_quantization,
+    normalize_sam_vram_preset,
+)
 
 SAM_AUDIO_MIN_CHUNK_SECONDS = 1.0
 SAM_AUDIO_MAX_CHUNK_SECONDS = 60.0
@@ -233,9 +237,8 @@ class SamAudioSettings:
             seed=max(0, int(_float(payload.get("seed"), 99))),
             random_seed=bool(payload.get("random_seed", False)),
             vram_preset=preset_name,
-            quantization=_choice(
+            quantization=normalize_sam_quantization(
                 payload.get("quantization"),
-                {"none", "fp8_scaled", "int8_convrot"},
                 str(preset["quantization"]),
             ),
             attention_backend=normalize_attention_backend(

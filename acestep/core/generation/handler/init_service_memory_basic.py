@@ -132,22 +132,50 @@ class InitServiceMemoryBasicMixin:
             )
         return None
 
+    @staticmethod
+    def _get_torchao_base_tensor_class():
+        """Return torchao's tensor-subclass base class, or None if unavailable.
+
+        torchao 0.15+ quantizes into ``TorchAOBaseTensor`` subclasses such as
+        ``Int8Tensor`` instead of ``AffineQuantizedTensor``. Assigning
+        ``param.data`` across devices leaves such a wrapper on the old device,
+        so these tensors must be moved like AffineQuantizedTensor.
+        """
+        try:
+            from torchao.utils import TorchAOBaseTensor
+            return TorchAOBaseTensor
+        except Exception as exc:
+            logger.debug(
+                "[_get_torchao_base_tensor_class] failed to import TorchAOBaseTensor from torchao.utils: {}",
+                exc,
+            )
+        return None
+
+    def _quantized_tensor_classes(self):
+        """Return the torchao tensor classes that need quantization-aware moves."""
+        return tuple(
+            cls
+            for cls in (
+                self._get_affine_quantized_tensor_class(),
+                self._get_torchao_base_tensor_class(),
+            )
+            if cls is not None
+        )
+
     def _is_quantized_tensor(self, t):
-        """True if ``t`` is a torchao AffineQuantizedTensor."""
+        """True if ``t`` is a torchao quantized tensor."""
         if t is None:
             return False
-        cls = self._get_affine_quantized_tensor_class()
-        if cls is None:
-            return False
-        return isinstance(t, cls)
+        classes = self._quantized_tensor_classes()
+        return bool(classes) and isinstance(t, classes)
 
     def _has_quantized_params(self, module):
-        """True if module (or any submodule) has an AffineQuantizedTensor parameter."""
-        cls = self._get_affine_quantized_tensor_class()
-        if cls is None:
+        """True if module (or any submodule) has a torchao quantized parameter."""
+        classes = self._quantized_tensor_classes()
+        if not classes:
             return False
         for _, param in module.named_parameters():
-            if param is not None and isinstance(param, cls):
+            if param is not None and isinstance(param, classes):
                 return True
         return False
 

@@ -80,7 +80,7 @@ class GpuConfigMeasuredPresetTests(unittest.TestCase):
         self.assertTrue(config.offload_to_cpu_default)
         self.assertTrue(config.offload_dit_to_cpu_default)
         self.assertTrue(config.quantization_default)
-        self.assertEqual("int8_weight_only", get_default_quantization_method(config))
+        self.assertEqual("int8_convrot", get_default_quantization_method(config))
         self.assertFalse(config.generate_lm_audio_codes_default)
         self.assertFalse(config.dcw_enabled_default)
         self.assertFalse(config.compile_model_default)

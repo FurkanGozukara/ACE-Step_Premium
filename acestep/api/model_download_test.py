@@ -80,10 +80,13 @@ class ModelDownloadTests(unittest.TestCase):
         hf_mock.assert_not_called()
         ms_mock.assert_not_called()
 
-    def test_ensure_model_downloaded_rejects_missing_generated_bf16_model(self):
-        """Generated BF16 defaults should fail clearly instead of downloading a repo."""
+    def test_ensure_model_downloaded_rejects_missing_bf16_model_without_installer(self):
+        """BF16 defaults fail clearly when the installer downloader is not installed."""
 
         with mock.patch("acestep.api.model_download.os.path.exists", return_value=False), mock.patch(
+            "acestep.api.model_download.run_hf_model_downloader",
+            return_value=None,
+        ), mock.patch(
             "acestep.api.model_download.download_from_huggingface"
         ) as hf_mock, mock.patch("acestep.api.model_download.download_from_modelscope") as ms_mock:
             with self.assertRaises(FileNotFoundError) as raised:
@@ -95,6 +98,45 @@ class ModelDownloadTests(unittest.TestCase):
         self.assertIn(model_download.DEFAULT_PREMIUM_DIT_MODEL, str(raised.exception))
         hf_mock.assert_not_called()
         ms_mock.assert_not_called()
+
+    def test_ensure_model_downloaded_uses_installer_downloader_for_bf16(self):
+        """Missing BF16 defaults download with the installer's HF_model_downloader.py."""
+
+        with mock.patch("acestep.api.model_download.os.path.exists", return_value=False), mock.patch(
+            "acestep.api.model_download.run_hf_model_downloader",
+            return_value=(True, "ready"),
+        ) as installer_mock, mock.patch(
+            "acestep.api.model_download.download_from_huggingface"
+        ) as hf_mock:
+            out = model_download.ensure_model_downloaded(
+                model_download.DEFAULT_PREMIUM_DIT_MODEL,
+                "checkpoints",
+            )
+
+        self.assertEqual(
+            os.path.join("checkpoints", model_download.DEFAULT_PREMIUM_DIT_MODEL),
+            out,
+        )
+        installer_mock.assert_called_once_with(
+            [model_download.DEFAULT_PREMIUM_DIT_MODEL],
+            "checkpoints",
+        )
+        hf_mock.assert_not_called()
+
+    def test_ensure_model_downloaded_raises_installer_failure(self):
+        """Installer download failures surface as errors."""
+
+        with mock.patch("acestep.api.model_download.os.path.exists", return_value=False), mock.patch(
+            "acestep.api.model_download.run_hf_model_downloader",
+            return_value=(False, "HF_model_downloader.py could not download it"),
+        ):
+            with self.assertRaises(RuntimeError) as raised:
+                model_download.ensure_model_downloaded(
+                    model_download.DEFAULT_PREMIUM_DIT_MODEL,
+                    "checkpoints",
+                )
+
+        self.assertIn("could not download", str(raised.exception))
 
     def test_ensure_model_downloaded_uses_older_source_fallback_for_bf16(self):
         """Generated BF16 defaults should reuse installed older source folders."""

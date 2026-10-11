@@ -58,7 +58,7 @@ _PRESETS: dict[str, dict[str, Any]] = {
         "compile_model": False,
         "optimizer_type": "adamw8bit",
         "scheduler_type": "constant",
-        "base_quantization": "FP8 scaled",
+        "base_quantization": "INT8 ConvRot",
         "empty_cache_every_n_steps": 5,
     },
     LORA_VRAM_PRESET_12GB: {
@@ -71,7 +71,7 @@ _PRESETS: dict[str, dict[str, Any]] = {
         "compile_model": False,
         "optimizer_type": "adamw8bit",
         "scheduler_type": "constant",
-        "base_quantization": "FP8 scaled",
+        "base_quantization": "INT8 ConvRot",
         "empty_cache_every_n_steps": 5,
     },
     LORA_VRAM_PRESET_16GB: {

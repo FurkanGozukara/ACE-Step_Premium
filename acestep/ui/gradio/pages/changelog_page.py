@@ -16,16 +16,21 @@ import gradio as gr
 # The newest entry is rendered open by default.
 CHANGELOG_ENTRIES: list[tuple[str, str]] = [
     (
-        "V7.5 — 2 August 2026 — INT8 ConvRot Quantization, Smoother Interface, Version History",
+        "V7.9 — 11 October 2026 — INT8 ConvRot Models (up to 2x Faster), Smoother Interface, Automatic Downloads",
         """
-**New INT8 ConvRot quantization for lower VRAM and faster songs, a much smoother interface, and this Version History tab.**
+**Faster songs with less VRAM thanks to new prequantized INT8 ConvRot models, a much smoother interface, automatic model downloads, and this Version History tab.**
 
-- **New "INT8 ConvRot cache (rotation)" DiT Quantization option** for all three ACEStep XL 1.5 models (Turbo, SFT and Base). It stores the music model weights in INT8 (half the VRAM of BF16) while using a mathematical rotation trick (Hadamard rotation, the same approach ComfyUI uses) that spreads extreme values around before compressing. The result: almost identical audio quality to BF16 with less VRAM, and with the bundled fused GPU kernels it is even faster than BF16 on the large layers.
-- **INT8 ConvRot is cached** just like FP8 scaled cache: the first run converts and saves into `ACE-Step_Premium\\.cache`, every later run loads instantly.
-- **SAM Audio Segment also supports INT8 ConvRot** from its Quantization dropdown.
+- **New INT8 ConvRot DiT Quantization** for all three ACEStep XL 1.5 models (Turbo, SFT and Base), in two flavors: "best quality" and "fastest". The models come prequantized and ready to use (about 6 GB each), so there is no slow first-time conversion and the BF16 model is not needed.
+- **Measured on an RTX 5090:** the music model runs about 2x faster for SFT and Base (whole song 1.6-1.9x faster) and Turbo songs finish 1.1-1.3x faster. Peak VRAM drops from 11.9 GB to 8.3 GB.
+- **More accurate, not less:** checked against a full-precision (FP32) reference, INT8 ConvRot is more accurate than the previous BF16 mode for SFT and Base and matches it for Turbo.
+- **BF16 (quantization disabled) also got faster and more accurate** with a new FP32 precision path (about 25% faster per step).
+- **FP8 options were removed.** Presets and settings that used FP8 switch to INT8 ConvRot automatically.
+- **SAM Audio Segment 12GB and 10GB presets now use a prequantized INT8 ConvRot SAM-Audio model:** more accurate than both FP8 and BF16, and peak VRAM drops from 9.3 GB to 7.2 GB.
+- **LoRA training:** the "FP8 scaled" frozen base option is now "INT8 ConvRot".
+- **Missing models download automatically** the first time you use them (SFT, Base, the INT8 models and the INT8 SAM-Audio model), with the same downloader as Windows_Download_All_Models.bat. Progress is shown in the console. Windows_Download_All_Models.bat now also downloads the INT8 models.
 - **Interface is much smoother now, especially during and after generations.** The scripts that color buttons and clean up progress timers used to re-scan the whole page on every little update, which made tab switching and typing feel slow after heavy workloads. They were rewritten to do almost no work unless something actually changed.
 - **Button colors are now stable.** Every button on a tab still gets its own distinct color, but colors no longer shuffle around when controls appear or disappear.
-- **Modernized tab bar** with rounded tabs, clear hover states and an accent line under the active tab — polished for both dark and light themes.
+- **Modernized tab bar** with rounded tabs, clear hover states and an accent line under the active tab, polished for both dark and light themes.
 - **New Changelog tab (you are reading it)** with every release in its own click-to-open section.
 - To update: get the latest zip file, overwrite older files and run the installer.
 """,

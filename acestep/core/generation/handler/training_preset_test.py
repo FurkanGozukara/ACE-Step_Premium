@@ -108,7 +108,7 @@ class TrainingPresetMixinTests(unittest.TestCase):
     def test_switch_to_training_preset_returns_failure_on_reinit_error(self):
         """It returns a failure message when initialize_service reports failure."""
         host = _Host()
-        host.quantization = "fp8_weight_only"
+        host.quantization = "int8_convrot"
         host.last_init_params = {
             "project_root": "K:/fake_root",
             "config_path": "acestep-v15-turbo",
@@ -117,7 +117,7 @@ class TrainingPresetMixinTests(unittest.TestCase):
             "compile_model": False,
             "offload_to_cpu": True,
             "offload_dit_to_cpu": True,
-            "quantization": "fp8_weight_only",
+            "quantization": "int8_convrot",
         }
         host._initialize_result = ("boom", False)
 

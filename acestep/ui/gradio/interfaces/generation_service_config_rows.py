@@ -15,7 +15,10 @@ from acestep.model_downloader import (
     get_models_dir,
     list_available_vae_variants,
 )
-from acestep.ui.gradio.events.generation.model_config import select_preferred_model_path
+from acestep.ui.gradio.events.generation.model_config import (
+    build_dit_model_choices,
+    select_preferred_model_path,
+)
 from acestep.ui.gradio.i18n import t, available_languages_info
 
 
@@ -165,7 +168,7 @@ def build_model_device_controls(
         default_model = select_preferred_model_path(available_models)
         config_path = gr.Dropdown(
             label=t("service.model_path_label"),
-            choices=available_models,
+            choices=build_dit_model_choices(available_models),
             value=(
                 params.get("config_path", default_model)
                 if service_pre_initialized and params.get("config_path", default_model) in available_models

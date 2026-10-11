@@ -63,14 +63,6 @@ class InitServiceDownloadsMixin:
         shared_exists = check_shared_main_components_exist(checkpoint_path)
 
         if not model_exists:
-            fallback_name = get_legacy_fallback_model_name(config_path)
-            if fallback_name:
-                return (
-                    f"ERROR: DiT model '{config_path}' was not found. "
-                    f"Also checked older compatible folder '{fallback_name}', "
-                    "but it is missing or has no model weights.",
-                    False,
-                )
             logger.info(
                 f"[initialize_service] DiT model '{config_path}' not found, "
                 "starting auto-download..."
@@ -81,7 +73,14 @@ class InitServiceDownloadsMixin:
                 prefer_source=prefer_source,
             )
             if not success:
-                return f"ERROR: Failed to download DiT model '{config_path}': {msg}", False
+                error = f"ERROR: Failed to download DiT model '{config_path}': {msg}"
+                fallback_name = get_legacy_fallback_model_name(config_path)
+                if fallback_name:
+                    error += (
+                        f"\nAlso checked older compatible folder '{fallback_name}', "
+                        "but it is missing or has no model weights."
+                    )
+                return error, False
             logger.info(f"[initialize_service] {msg}")
         elif not shared_exists:
             logger.info(
@@ -109,6 +108,31 @@ class InitServiceDownloadsMixin:
                 logger.info(f"[initialize_service] {msg}")
 
         return None
+
+    def _ensure_int8_model_present(
+        self,
+        *,
+        checkpoint_path: Path,
+        int8_model_name: str,
+        prefer_source: Optional[str],
+        vae_variant: Optional[str] = None,
+    ) -> Optional[Tuple[str, bool]]:
+        """Ensure a prequantized INT8 ConvRot DiT folder and its runtime exist, downloading when missing.
+
+        The BF16 weights of the same model are not needed for INT8 inference.
+        """
+        if not check_model_exists(int8_model_name, checkpoint_path):
+            logger.info(
+                "[initialize_service] INT8 ConvRot model '{}' is used for the first time; "
+                "downloading it (about 6 GB)...",
+                int8_model_name,
+            )
+        return self._ensure_models_present(
+            checkpoint_path=checkpoint_path,
+            config_path=int8_model_name,
+            prefer_source=prefer_source,
+            vae_variant=vae_variant,
+        )
 
     @staticmethod
     def _sync_model_code_if_needed(config_path: str, checkpoint_path: Path) -> None:

@@ -57,7 +57,7 @@ class GeneratedLibraryTests(unittest.TestCase):
                             "lyrics": "request lyrics",
                             "audio_duration": 12,
                             "runtime": {
-                                "dit_quantization": "fp8_scaled",
+                                "dit_quantization": "int8_convrot",
                                 "dit_last_init_params": {"config_path": "ace-xl"},
                             },
                         },
@@ -89,7 +89,7 @@ class GeneratedLibraryTests(unittest.TestCase):
         self.assertEqual("15 April 2026", records[0]["created_day"])
         self.assertEqual("15 April 2026, 3:12 PM", table[0][0])
         self.assertIn("Created: `15 April 2026, 3:12 PM`", details)
-        self.assertIn("ace-xl / fp8_scaled", details)
+        self.assertIn("ace-xl / int8_convrot", details)
         self.assertEqual("request lyrics", lyrics)
         self.assertIn('"audio_codes": "abc"', metadata_json)
 

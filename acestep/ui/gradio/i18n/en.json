@@ -61,7 +61,7 @@
     "compile_model_label": "Compile 5Hz LM (torch.compile)",
     "compile_model_info": "Compiles only Phase-2 audio-code decoding in the PyTorch 5Hz LM. Metadata, prompt prefill, DiT, and VAE stay eager. The first Phase-2 decode is slower while its graph compiles.",
     "quantization_label": "DiT Quantization",
-    "quantization_info": "Select DiT weight compression. INT8 is recommended for low VRAM; FP8 scaled builds a cached scaled-FP8 copy and reuses it on later launches. Quantized modes are incompatible with LoRA adapters.",
+    "quantization_info": "DiT quantization. INT8 ConvRot downloads a prequantized model on first use (about 6 GB): about 2x faster DiT, about 30% less VRAM, and closer to the full-precision result than plain BF16. Best quality uses per-group activation scales; fastest uses per-row scales. Quantized modes are incompatible with LoRA adapters.",
     "mlx_dit_label": "MLX DiT (Apple Silicon)",
     "mlx_dit_info_enabled": "Runs the DiT diffusion model using Apple's native MLX framework instead of PyTorch MPS. Significantly faster on M1/M2/M3/M4 Macs. Recommended for Apple Silicon users.",
     "mlx_dit_info_disabled": "MLX not available. Requires: macOS + Apple Silicon (M1/M2/M3/M4) + mlx package installed. Install with: pip install mlx.",

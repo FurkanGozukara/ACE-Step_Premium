@@ -16,7 +16,7 @@ class TrainingConfigVramTests(unittest.TestCase):
         """Training config JSON should preserve VRAM and sample settings."""
 
         config = TrainingConfig(
-            use_fp8=True,
+            use_int8_base=True,
             gradient_checkpointing=False,
             activation_cpu_offload=True,
             offload_non_decoder=False,
@@ -40,7 +40,7 @@ class TrainingConfigVramTests(unittest.TestCase):
             config.save_json(path)
             loaded = TrainingConfig.from_json(path)
 
-        self.assertTrue(loaded.use_fp8)
+        self.assertTrue(loaded.use_int8_base)
         self.assertFalse(loaded.gradient_checkpointing)
         self.assertTrue(loaded.activation_cpu_offload)
         self.assertFalse(loaded.offload_non_decoder)
@@ -60,6 +60,14 @@ class TrainingConfigVramTests(unittest.TestCase):
             {"guidance_scale": 1.5, "audio_format": "mp3"},
             loaded.sample_generation_settings,
         )
+
+    def test_removed_fp8_base_option_enables_int8_base(self) -> None:
+        """Older configs that set the removed ``use_fp8`` train on the INT8 ConvRot base."""
+
+        config = TrainingConfig(use_fp8=True)
+
+        self.assertTrue(config.use_int8_base)
+        self.assertFalse(config.use_fp8)
 
 
 if __name__ == "__main__":

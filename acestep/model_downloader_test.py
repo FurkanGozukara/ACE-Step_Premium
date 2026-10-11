@@ -28,7 +28,14 @@ def _load_module():
     )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    # Tests must never start a real download through an installed HF_model_downloader.py.
+    mod.run_hf_model_downloader = _installer_downloader_not_installed
     return mod
+
+
+def _installer_downloader_not_installed(*_args, **_kwargs):
+    """Stand in for a missing installer ``HF_model_downloader.py``."""
+    return None
 
 
 def _write_diffpitcher_assets(mod, checkpoints_dir: Path) -> None:
@@ -356,8 +363,8 @@ class TestDownloadSubmodel(unittest.TestCase):
     def setUpClass(cls):
         cls.mod = _load_module()
 
-    def test_generated_bf16_model_is_not_downloaded_directly(self):
-        """Generated BF16 DiT directories must be created locally from source weights."""
+    def test_bf16_model_reports_missing_installer_downloader(self):
+        """BF16 DiT folders need HF_model_downloader.py; without it the error says how to get them."""
 
         with tempfile.TemporaryDirectory() as tmp_dir:
             with patch.object(self.mod, "_smart_download") as smart_download:
@@ -369,6 +376,25 @@ class TestDownloadSubmodel(unittest.TestCase):
         self.assertFalse(success)
         self.assertIn(self.mod.DEFAULT_TURBO_DIT_MODEL, msg)
         self.assertIn(self.mod.SOURCE_TURBO_DIT_MODEL, msg)
+        self.assertIn(self.mod.HF_MODEL_DOWNLOADER_FILENAME, msg)
+        self.assertIn("Windows_Download_All_Models.bat", msg)
+        smart_download.assert_not_called()
+
+    def test_legacy_bf16_name_is_not_downloaded_directly(self):
+        """Older generated BF16 folder names are not installer targets."""
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with patch.object(self.mod, "run_hf_model_downloader") as run_downloader, patch.object(
+                self.mod, "_smart_download"
+            ) as smart_download:
+                success, msg = self.mod.download_submodel(
+                    self.mod.LEGACY_BF16_TURBO_DIT_MODEL,
+                    Path(tmp_dir),
+                )
+
+        self.assertFalse(success)
+        self.assertIn("not downloadable directly", msg)
+        run_downloader.assert_not_called()
         smart_download.assert_not_called()
 
     def test_generated_bf16_model_is_accepted_when_already_installed(self):
@@ -610,6 +636,161 @@ class TestEnsureLmModel(unittest.TestCase):
             token="token",
             prefer_source="huggingface",
         )
+
+
+class TestInstallerDownloaderRouting(unittest.TestCase):
+    """Premium components download with the installer's HF_model_downloader.py."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load_module()
+
+    @staticmethod
+    def _write_weights(model_dir: Path) -> None:
+        model_dir.mkdir(parents=True, exist_ok=True)
+        (model_dir / "model.safetensors").write_text("weights", encoding="utf-8")
+
+    def test_missing_premium_dit_downloads_as_one_installer_bundle(self):
+        """A missing BF16 DiT is fetched with one installer run instead of snapshots."""
+
+        model = self.mod.DEFAULT_PREMIUM_DIT_MODEL
+
+        def fake_download(keys, checkpoints_dir):
+            for component in (
+                *self.mod.SHARED_MAIN_MODEL_COMPONENTS,
+                *self.mod.PRESET_LM_MODEL_COMPONENTS,
+                *keys,
+            ):
+                self._write_weights(Path(checkpoints_dir) / component)
+            return True, "downloaded"
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            target = Path(tmp_dir)
+            with patch.object(
+                self.mod, "run_hf_model_downloader", side_effect=fake_download
+            ) as run_downloader, patch.object(
+                self.mod, "download_shared_main_components"
+            ) as download_shared, patch.object(self.mod, "_smart_download") as smart_download:
+                success, msg = self.mod.ensure_dit_model(model, target)
+
+        self.assertTrue(success)
+        self.assertIn(model, msg)
+        run_downloader.assert_called_once_with([model], target)
+        download_shared.assert_not_called()
+        smart_download.assert_not_called()
+
+    def test_installer_success_without_model_files_is_a_failure(self):
+        """An installer run that leaves the weights missing must not report success."""
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with patch.object(self.mod, "run_hf_model_downloader", return_value=(True, "done")):
+                success, msg = self.mod.download_submodel(
+                    self.mod.DEFAULT_BASE_DIT_MODEL,
+                    Path(tmp_dir),
+                )
+
+        self.assertFalse(success)
+        self.assertIn("still missing", msg)
+
+    def test_installer_failure_message_is_returned(self):
+        """Installer errors are passed through to the caller."""
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with patch.object(
+                self.mod,
+                "run_hf_model_downloader",
+                return_value=(False, "HF_model_downloader.py could not download it"),
+            ):
+                success, msg = self.mod.download_submodel(
+                    self.mod.DEFAULT_LARGE_LM_MODEL,
+                    Path(tmp_dir),
+                )
+
+        self.assertFalse(success)
+        self.assertEqual(msg, "HF_model_downloader.py could not download it")
+
+    def test_shared_components_request_only_missing_components(self):
+        """Shared runtime downloads ask the installer only for missing components."""
+
+        def fake_download(keys, checkpoints_dir):
+            for key in keys:
+                self._write_weights(Path(checkpoints_dir) / key)
+            return True, "downloaded"
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            target = Path(tmp_dir)
+            self._write_weights(target / "vae")
+            with patch.object(
+                self.mod, "run_hf_model_downloader", side_effect=fake_download
+            ) as run_downloader, patch.object(self.mod, "_smart_download") as smart_download:
+                success, _msg = self.mod.download_shared_main_components(target)
+
+        self.assertTrue(success)
+        run_downloader.assert_called_once_with(
+            ["Qwen3-Embedding-0.6B", self.mod.DEFAULT_LM_MODEL],
+            target,
+        )
+        smart_download.assert_not_called()
+
+    def test_int8_model_falls_back_to_direct_download_when_installer_fails(self):
+        """An installer script older than the INT8 models rejects them; the folder is fetched directly."""
+
+        model = self.mod.INT8_TURBO_DIT_MODEL
+
+        def fake_snapshot(repo_id, checkpoints_dir, token, source, allow_patterns=None):
+            folder = Path(checkpoints_dir) / model
+            folder.mkdir(parents=True, exist_ok=True)
+            for name in (f"{model}.safetensors", "config.json", "silence_latent.pt"):
+                (folder / name).write_text("data", encoding="utf-8")
+            return True, "downloaded"
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            target = Path(tmp_dir)
+            with patch.object(
+                self.mod, "run_hf_model_downloader", return_value=(False, "Invalid model keys")
+            ), patch.object(
+                self.mod, "_smart_download", side_effect=fake_snapshot
+            ) as smart_download, patch.object(self.mod, "_sync_model_code_files"):
+                success, msg = self.mod.download_submodel(model, target)
+
+        self.assertTrue(success, msg)
+        smart_download.assert_called_once()
+        self.assertEqual(self.mod.INT8_MODEL_REPO, smart_download.call_args.args[0])
+        self.assertEqual([f"{model}/*"], smart_download.call_args.kwargs["allow_patterns"])
+
+    def test_diffpitcher_uses_installer_target(self):
+        """DiffPitcher assets use the installer's diffpitcher target."""
+
+        def fake_download(_keys, checkpoints_dir):
+            _write_diffpitcher_assets(self.mod, Path(checkpoints_dir))
+            return True, "downloaded"
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            target = Path(tmp_dir)
+            with patch.object(
+                self.mod, "run_hf_model_downloader", side_effect=fake_download
+            ) as run_downloader:
+                success, msg = self.mod.download_diffpitcher_models(target)
+
+        self.assertTrue(success)
+        self.assertIn("DiffPitcher", msg)
+        run_downloader.assert_called_once_with([self.mod.DIFFPITCHER_DOWNLOAD_KEY], target)
+
+    def test_non_installer_model_keeps_snapshot_download(self):
+        """Models the installer does not ship still use the snapshot downloader."""
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with patch.object(self.mod, "run_hf_model_downloader") as run_downloader, patch.object(
+                self.mod,
+                "_smart_download",
+                return_value=(True, "snapshot"),
+            ) as smart_download:
+                success, msg = self.mod.download_submodel("acestep-v15-sft", Path(tmp_dir))
+
+        self.assertTrue(success)
+        self.assertEqual(msg, "snapshot")
+        run_downloader.assert_not_called()
+        smart_download.assert_called_once()
 
 
 class TestResolveVaePath(unittest.TestCase):

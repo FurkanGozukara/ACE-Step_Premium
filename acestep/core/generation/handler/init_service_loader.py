@@ -16,8 +16,7 @@ from loguru import logger
 from acestep import gpu_config
 from acestep.torch_compile_policy import resolve_inference_compile_policy
 from acestep.torch_compile_runtime import compile_module_forward
-from .fp8_scaled_quantization import apply_fp8_scaled_quantization
-from .int8_convrot_quantization import apply_int8_convrot_quantization
+from acestep.quant.names import INT8_CONVROT_FAST_QUANTIZATION, is_int8_convrot_mode
 from .init_service_loader_components import InitServiceLoaderComponentsMixin
 
 
@@ -470,9 +469,6 @@ class InitServiceLoaderMixin(InitServiceLoaderComponentsMixin):
         if quantization == "int8_weight_only":
             from torchao.quantization import Int8WeightOnlyConfig
             return Int8WeightOnlyConfig()
-        if quantization == "fp8_weight_only":
-            from torchao.quantization import Float8WeightOnlyConfig
-            return Float8WeightOnlyConfig()
         if quantization == "w8a8_dynamic":
             from torchao.quantization import Int8DynamicActivationInt8WeightConfig, MappingType
             return Int8DynamicActivationInt8WeightConfig(act_mapping_type=MappingType.ASYMMETRIC)
@@ -487,33 +483,7 @@ class InitServiceLoaderMixin(InitServiceLoaderComponentsMixin):
         attn_implementation: str | None = None,
     ) -> None:
         """Apply torchao quantization to DiT linear layers when requested."""
-        if quantization is None:
-            return
-        if quantization == "fp8_scaled":
-            with self._logged_long_operation(
-                "Applying scaled FP8 DiT quantization cache",
-                interval_seconds=10,
-                telemetry_device=device,
-            ):
-                apply_fp8_scaled_quantization(
-                    self.model,
-                    checkpoint_path=model_checkpoint_path,
-                    device=device,
-                )
-            logger.info("[initialize_service] DiT quantized with: fp8_scaled")
-            return
-        if quantization == "int8_convrot":
-            with self._logged_long_operation(
-                "Applying INT8 ConvRot DiT quantization cache",
-                interval_seconds=10,
-                telemetry_device=device,
-            ):
-                apply_int8_convrot_quantization(
-                    self.model,
-                    checkpoint_path=model_checkpoint_path,
-                    device=device,
-                )
-            logger.info("[initialize_service] DiT quantized with: int8_convrot")
+        if quantization is None or is_int8_convrot_mode(quantization):
             return
         from torchao.quantization import quantize_
         from torchao.quantization.quant_api import _is_linear
@@ -631,6 +601,14 @@ class InitServiceLoaderMixin(InitServiceLoaderComponentsMixin):
                     "Falling back to SDPA."
                 )
             attn_implementation = "sdpa"
+
+        if is_int8_convrot_mode(quantization):
+            return self._load_int8_main_model(
+                model_checkpoint_path=model_checkpoint_path,
+                device=device,
+                attn_implementation=attn_implementation,
+                quantization=quantization,
+            )
 
         attn_candidates = [attn_implementation]
         if "sdpa" not in attn_candidates:
@@ -801,12 +779,87 @@ class InitServiceLoaderMixin(InitServiceLoaderComponentsMixin):
             ):
                 self.model = self.model.to("cpu")
 
+        if not quantization:
+            # TorchAO tensor subclasses cannot take this path's fp32 weight casts.
+            self._enable_dit_precision_path(device)
+        self._load_silence_latent(model_checkpoint_path, device)
+        return attn_implementation
+
+    def _load_silence_latent(self, model_checkpoint_path: str, device: str) -> None:
+        """Load the checkpoint's silence latent next to the DiT placement."""
         silence_latent_path = os.path.join(model_checkpoint_path, "silence_latent.pt")
         if not os.path.exists(silence_latent_path):
             raise FileNotFoundError(f"Silence latent not found at {silence_latent_path}")
         self.silence_latent = torch.load(silence_latent_path, weights_only=True).transpose(1, 2)
         silence_latent_device = "cpu" if self.offload_to_cpu and self.offload_dit_to_cpu else device
         self.silence_latent = self.silence_latent.to(silence_latent_device).to(self.dtype)
+
+    def _enable_dit_precision_path(self, device: str) -> None:
+        """Run XL DiT inference with an fp32 residual stream and fused CUDA kernels.
+
+        Measured against an fp32 evaluation of the same weights this halves the
+        BF16 model's numerical error and is about 25% faster per step. Training
+        (gradients enabled) keeps the original code path.
+        """
+        if not str(device).startswith("cuda"):
+            return
+        config = getattr(self, "config", None)
+        if getattr(config, "hidden_size", None) != 2560 or getattr(config, "num_hidden_layers", None) != 32:
+            return
+        try:
+            from acestep.quant.dit_precision import enable_fp32_residual_inference
+
+            if enable_fp32_residual_inference(self.model):
+                logger.info("[initialize_service] DiT inference uses the fp32 residual stream with fused kernels.")
+        except Exception as exc:
+            logger.warning("[initialize_service] fp32 residual DiT path unavailable: {}", exc)
+
+    def _load_int8_main_model(
+        self,
+        *,
+        model_checkpoint_path: str,
+        device: str,
+        attn_implementation: str,
+        quantization: str,
+    ) -> str:
+        """Load a prequantized INT8 ConvRot DiT folder (no BF16 weights needed)."""
+        from acestep.quant.dit_int8 import load_int8_dit
+
+        load_device = self._main_model_load_device(device)
+        group_scales = quantization != INT8_CONVROT_FAST_QUANTIZATION
+        logger.info(
+            "[initialize_service] INT8 ConvRot DiT load plan: checkpoint={} ({}) device={} load_device={} "
+            "dtype={} attention={} activation_scales={} runtime={}",
+            model_checkpoint_path,
+            self._checkpoint_file_summary(model_checkpoint_path),
+            device,
+            load_device,
+            self.dtype,
+            attn_implementation,
+            "per 256-group" if group_scales else "per row",
+            self._runtime_telemetry_details(device),
+        )
+        with self._logged_long_operation(
+            f"Loading INT8 ConvRot DiT ({os.path.basename(model_checkpoint_path)}, load_device={load_device})",
+            interval_seconds=15,
+            telemetry_device=device,
+        ):
+            model, report = load_int8_dit(
+                model_checkpoint_path,
+                device=load_device,
+                dtype=self.dtype,
+                attn_implementation=attn_implementation,
+                group_scales=group_scales,
+                fp32_residual=str(device).startswith("cuda"),
+            )
+        self.model = model
+        self.model.config._attn_implementation = attn_implementation
+        self.config = self.model.config
+        self._sync_alignment_config()
+        self._apply_cuda_bool_argsort_workaround()
+        self.model.eval()
+        logger.info("[initialize_service] INT8 ConvRot DiT ready: {}", report.summary())
+        self._load_silence_latent(model_checkpoint_path, device)
         return attn_implementation
 
     def _main_model_from_pretrained_kwargs(

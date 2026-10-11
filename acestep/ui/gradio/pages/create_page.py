@@ -88,10 +88,11 @@ def create_generation_workspace_page(
                                 elem_id="acestep-runtime-compile-threads-slider",
                             )
                     gr.Markdown(
-                        "Execution note: The Turbo model is automatically downloaded with "
-                        "installation. To download the SFT and Base models, please use the "
-                        "Windows_Download_All_Models.bat file. RunPod and Massed Compute "
-                        "installers auto downloads all models."
+                        "Execution note: The Turbo model is downloaded with installation. "
+                        "SFT and Base download automatically the first time they are used, "
+                        "with the same HF_model_downloader.py as "
+                        "Windows_Download_All_Models.bat (progress is shown in the console). "
+                        "RunPod and Massed Compute installers download all models."
                     )
 
         with gr.Group():

@@ -1,16 +1,26 @@
 """Unit tests for model configuration and UI control settings."""
 
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
-from acestep.model_downloader import DEFAULT_TURBO_DIT_MODEL
+from acestep.model_downloader import (
+    DEFAULT_BASE_DIT_MODEL,
+    DEFAULT_PREMIUM_DIT_MODEL,
+    DEFAULT_TURBO_DIT_MODEL,
+)
+from acestep.ui.gradio.events.generation import model_config
 from acestep.ui.gradio.events.generation.model_config import (
+    AUTO_DOWNLOAD_CHOICE_SUFFIX,
     _has_token,
+    build_dit_model_choices,
     get_supported_generation_modes_for_path,
     is_sft_model,
     is_generation_mode_supported_for_path,
     is_pure_base_model,
     get_ui_control_config,
     get_ui_control_config_for_path,
+    model_download_note,
     negative_prompt_enabled_for_path,
     negative_prompt_info_for_path,
     negative_prompt_update_for_path,
@@ -274,6 +284,71 @@ class PreferredModelPathTests(unittest.TestCase):
 
     def test_empty_models_falls_back_to_xl_turbo(self):
         self.assertEqual(select_preferred_model_path([]), DEFAULT_TURBO_DIT_MODEL)
+
+
+class DitModelChoicesTests(unittest.TestCase):
+    """Verify premium DiT models stay selectable before they are downloaded."""
+
+    def test_missing_premium_models_are_labeled_auto_download(self):
+        """Missing SFT/Base appear with an auto-download label after local models."""
+
+        with patch.object(model_config, "check_model_exists", return_value=False):
+            choices = build_dit_model_choices([DEFAULT_TURBO_DIT_MODEL])
+
+        self.assertEqual(
+            choices,
+            [
+                DEFAULT_TURBO_DIT_MODEL,
+                (f"{DEFAULT_PREMIUM_DIT_MODEL}{AUTO_DOWNLOAD_CHOICE_SUFFIX}", DEFAULT_PREMIUM_DIT_MODEL),
+                (f"{DEFAULT_BASE_DIT_MODEL}{AUTO_DOWNLOAD_CHOICE_SUFFIX}", DEFAULT_BASE_DIT_MODEL),
+            ],
+        )
+
+    def test_premium_model_loadable_from_older_folder_is_not_labeled(self):
+        """A BF16 name served by its older source folder needs no download label."""
+
+        with patch.object(model_config, "check_model_exists", return_value=True):
+            choices = build_dit_model_choices(["acestep-v15-xl-sft"])
+
+        self.assertEqual(
+            choices,
+            [
+                "acestep-v15-xl-sft",
+                DEFAULT_PREMIUM_DIT_MODEL,
+                DEFAULT_TURBO_DIT_MODEL,
+                DEFAULT_BASE_DIT_MODEL,
+            ],
+        )
+
+    def test_download_note_only_for_missing_premium_models(self):
+        """The note appears for a missing premium model and names the downloader."""
+
+        with patch.object(model_config, "check_model_exists", return_value=False), patch.object(
+            model_config,
+            "find_hf_model_downloader",
+            return_value=Path("HF_model_downloader.py"),
+        ):
+            note = model_download_note(DEFAULT_PREMIUM_DIT_MODEL)
+            custom_note = model_download_note("custom-model")
+
+        self.assertIn(DEFAULT_PREMIUM_DIT_MODEL, note)
+        self.assertIn("downloads automatically", note)
+        self.assertEqual(custom_note, "")
+
+        with patch.object(model_config, "check_model_exists", return_value=True):
+            self.assertEqual(model_download_note(DEFAULT_PREMIUM_DIT_MODEL), "")
+
+    def test_download_note_explains_missing_downloader(self):
+        """Without the installer downloader the note points to the manual download."""
+
+        with patch.object(model_config, "check_model_exists", return_value=False), patch.object(
+            model_config,
+            "find_hf_model_downloader",
+            return_value=None,
+        ):
+            note = model_download_note(DEFAULT_BASE_DIT_MODEL)
+
+        self.assertIn(f"Windows_Download_All_Models.bat --model {DEFAULT_BASE_DIT_MODEL}", note)
 
 
 if __name__ == "__main__":

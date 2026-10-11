@@ -11,6 +11,7 @@ from acestep.sam_audio_segment.vram_presets import (
     SAM_VRAM_PRESET_32GB,
     SAM_VRAM_PRESET_CHOICES,
     get_sam_vram_preset,
+    normalize_sam_quantization,
     normalize_sam_vram_preset,
     select_sam_vram_preset_for_gpu,
 )
@@ -39,6 +40,16 @@ class TestSamAudioVramPresets(unittest.TestCase):
 
         self.assertEqual(SAM_VRAM_PRESET_16GB, normalize_sam_vram_preset("16gb_low"))
         self.assertEqual(SAM_VRAM_PRESET_16GB, normalize_sam_vram_preset("fp8_scaled"))
+        self.assertEqual(SAM_VRAM_PRESET_16GB, normalize_sam_vram_preset("16gb_fp8"))
+        self.assertEqual(SAM_VRAM_PRESET_12GB, normalize_sam_vram_preset("12gb_lite_fp8"))
+        self.assertEqual(SAM_VRAM_PRESET_10GB, normalize_sam_vram_preset("10gb_lite_fp8"))
+
+    def test_removed_fp8_quantization_maps_to_int8_convrot(self):
+        """Saved presets with the removed FP8 cache load the INT8 ConvRot checkpoint."""
+
+        self.assertEqual("int8_convrot", normalize_sam_quantization("fp8_scaled"))
+        self.assertEqual("int8_convrot", normalize_sam_quantization("int8_convrot"))
+        self.assertEqual("none", normalize_sam_quantization("unknown"))
 
     def test_quality_presets_match_measured_candidate_profiles(self):
         """Measured quality tiers should set candidates and rankers explicitly."""
@@ -64,7 +75,7 @@ class TestSamAudioVramPresets(unittest.TestCase):
                 preset = get_sam_vram_preset(preset_name)
 
                 self.assertTrue(preset["low_vram_lite"])
-                self.assertEqual("fp8_scaled", preset["quantization"])
+                self.assertEqual("int8_convrot", preset["quantization"])
                 self.assertEqual(32, preset["ode_steps"])
                 self.assertEqual("auto", preset["device_mode"])
                 self.assertEqual(10.0, preset["chunk_seconds"])
@@ -93,11 +104,11 @@ class TestSamAudioVramPresets(unittest.TestCase):
             labels,
         )
         self.assertIn(
-            "12GB Normal Quality - 10s GPU chunks (peak 9.3GiB)",
+            "12GB Normal Quality - INT8, 10s GPU chunks (peak 7.2GiB)",
             labels,
         )
         self.assertIn(
-            "10GB Normal Quality - 10s GPU chunks (peak 9.3GiB)",
+            "10GB Normal Quality - INT8, 10s GPU chunks (peak 7.2GiB)",
             labels,
         )
         self.assertTrue(any("Normal Quality" in label for label in labels))

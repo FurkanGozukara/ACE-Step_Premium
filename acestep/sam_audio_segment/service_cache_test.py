@@ -89,7 +89,7 @@ class ServiceCacheTests(unittest.TestCase):
         """Quantization changes should unload and rebuild the cached model."""
 
         settings = SamAudioSettings(subprocess=False, quantization="none")
-        changed_model_settings = replace(settings, quantization="fp8_scaled")
+        changed_model_settings = replace(settings, quantization="int8_convrot")
 
         with _patched_service():
             with cached_sam_audio_service(settings) as first:

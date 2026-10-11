@@ -50,13 +50,13 @@ class SimpleCreateParamsTests(unittest.TestCase):
             batch_size=2,
             random_seed=True,
             seed="-1",
-            quantization="fp8_scaled",
+            quantization="int8_convrot",
             model_path="acestep-v15-xl-turbo",
         )
 
         self.assertEqual(result[5], -1.0)
         self.assertEqual(result[6], 2)
-        self.assertEqual(result[7], "fp8_scaled")
+        self.assertEqual(result[7], "int8_convrot")
         self.assertTrue(result[8])
         self.assertTrue(result[9])
         self.assertTrue(result[10])

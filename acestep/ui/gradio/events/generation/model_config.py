@@ -19,6 +19,10 @@ from acestep.constants import (
     GENERATION_MODES_BASE,
     MODE_TO_TASK_TYPE,
 )
+from acestep.hf_model_downloader_bridge import (
+    HF_MODEL_DOWNLOADER_FILENAME,
+    find_hf_model_downloader,
+)
 from acestep.model_downloader import (
     DEFAULT_BASE_DIT_MODEL,
     DEFAULT_PREMIUM_DIT_MODEL,
@@ -26,6 +30,7 @@ from acestep.model_downloader import (
     SOURCE_BASE_DIT_MODEL,
     SOURCE_PREMIUM_DIT_MODEL,
     SOURCE_TURBO_DIT_MODEL,
+    check_model_exists,
 )
 
 
@@ -40,6 +45,13 @@ PREFERRED_DIT_MODEL_ORDER = (
     "acestep-v15-base",
     "acestep-v15-turbo",
 )
+# Premium DiT models the installer downloader fetches on first use when missing.
+AUTO_DOWNLOAD_DIT_MODELS = (
+    DEFAULT_PREMIUM_DIT_MODEL,
+    DEFAULT_TURBO_DIT_MODEL,
+    DEFAULT_BASE_DIT_MODEL,
+)
+AUTO_DOWNLOAD_CHOICE_SUFFIX = " (not downloaded, auto-downloads on first use)"
 
 COMMON_DIFFUSION_CONTROL_RANGES = {
     "inference_steps_server_maximum": 200,
@@ -196,6 +208,46 @@ def select_preferred_model_path(available_models: Iterable[str] | None) -> str:
         if preferred in models:
             return preferred
     return models[0] if models else DEFAULT_TURBO_DIT_MODEL
+
+
+def build_dit_model_choices(
+    available_models: Iterable[str] | None,
+) -> list[str | tuple[str, str]]:
+    """Return DiT dropdown choices: local models plus premium models not downloaded yet.
+
+    Premium models that are missing locally stay selectable, labeled as
+    auto-downloading, so selecting one downloads it when the model loads.
+    """
+
+    models = [str(model) for model in (available_models or []) if str(model)]
+    choices: list[str | tuple[str, str]] = list(models)
+    for model in AUTO_DOWNLOAD_DIT_MODELS:
+        if model in models:
+            continue
+        if check_model_exists(model):
+            choices.append(model)
+        else:
+            choices.append((f"{model}{AUTO_DOWNLOAD_CHOICE_SUFFIX}", model))
+    return choices
+
+
+def model_download_note(config_path: str | None) -> str:
+    """Return a notice when the selected premium DiT model must be downloaded first."""
+
+    model = str(config_path or "").strip()
+    if model not in AUTO_DOWNLOAD_DIT_MODELS or check_model_exists(model):
+        return ""
+    if find_hf_model_downloader() is None:
+        return (
+            f"{model} is not downloaded yet and {HF_MODEL_DOWNLOADER_FILENAME} was not "
+            "found next to the app folder. Run "
+            f"Windows_Download_All_Models.bat --model {model} to download it."
+        )
+    return (
+        f"{model} is not downloaded yet. It downloads automatically with "
+        f"{HF_MODEL_DOWNLOADER_FILENAME} when the model loads; progress is shown "
+        "in the console."
+    )
 
 
 def get_ui_control_config_for_path(config_path: str | None) -> dict:

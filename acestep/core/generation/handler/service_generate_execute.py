@@ -163,8 +163,7 @@ class ServiceGenerateExecuteMixin:
         )
         logger.info(f"[service_generate] Generating audio... (DiT backend: {dit_backend})")
         check_generation_cancelled()
-        inference_mode = getattr(self, "quantization", None) != "fp8_weight_only"
-        with torch.inference_mode(inference_mode):
+        with torch.inference_mode():
             with self._load_model_context("model"):
                 check_generation_cancelled()
                 encoder_hidden_states, encoder_attention_mask, context_latents = self.model.prepare_condition(

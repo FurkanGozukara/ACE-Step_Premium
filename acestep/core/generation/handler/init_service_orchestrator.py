@@ -117,6 +117,38 @@ class InitServiceOrchestratorMixin:
         gc.collect()
         _release_accelerator_cache()
 
+    def _resolve_int8_model_name(self, config_path: str, device: str) -> Optional[str]:
+        """Return the INT8 ConvRot folder to load, adjusting ``self.quantization``.
+
+        INT8 folders only load through the INT8 runtime, so selecting one forces
+        INT8 ConvRot. A DiT model without a prequantized INT8 version loads
+        unquantized instead.
+        """
+        from acestep.quant.names import (
+            INT8_CONVROT_QUANTIZATION,
+            int8_model_name_for,
+            is_int8_convrot_mode,
+            is_int8_model_name,
+        )
+
+        if is_int8_model_name(config_path) and not is_int8_convrot_mode(self.quantization):
+            logger.info(
+                "[initialize_service] '{}' is a prequantized INT8 ConvRot model; using INT8 ConvRot.",
+                config_path,
+            )
+            self.quantization = INT8_CONVROT_QUANTIZATION
+        if not is_int8_convrot_mode(self.quantization):
+            return None
+        int8_name = int8_model_name_for(config_path)
+        if int8_name is None:
+            logger.warning(
+                "[initialize_service] No prequantized INT8 ConvRot version of '{}' exists; "
+                "loading it without quantization.",
+                config_path,
+            )
+            self.quantization = None
+        return int8_name
+
     def initialize_service(
         self,
         project_root: str,
@@ -203,12 +235,21 @@ class InitServiceOrchestratorMixin:
                 or DEFAULT_VAE_VARIANT
             )
 
-            precheck_failure = self._ensure_models_present(
-                checkpoint_path=checkpoint_path,
-                config_path=config_path,
-                prefer_source=prefer_source,
-                vae_variant=resolved_vae_variant,
-            )
+            int8_model_name = self._resolve_int8_model_name(config_path, resolved_device)
+            if int8_model_name is not None:
+                precheck_failure = self._ensure_int8_model_present(
+                    checkpoint_path=checkpoint_path,
+                    int8_model_name=int8_model_name,
+                    prefer_source=prefer_source,
+                    vae_variant=resolved_vae_variant,
+                )
+            else:
+                precheck_failure = self._ensure_models_present(
+                    checkpoint_path=checkpoint_path,
+                    config_path=config_path,
+                    prefer_source=prefer_source,
+                    vae_variant=resolved_vae_variant,
+                )
             if precheck_failure is not None:
                 self.model = None
                 self.vae = None
@@ -218,7 +259,7 @@ class InitServiceOrchestratorMixin:
                 self.silence_latent = None
                 return precheck_failure
 
-            resolved_config_path = self._resolve_model_name_for_loading(
+            resolved_config_path = int8_model_name or self._resolve_model_name_for_loading(
                 config_path,
                 checkpoint_path,
             )

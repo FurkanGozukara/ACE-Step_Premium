@@ -103,17 +103,10 @@ class InitServiceSetupMixin:
         """Validate quantization prerequisites before model loading."""
         if quantization is None:
             return
-        if quantization == "fp8_scaled":
-            if not hasattr(torch, "float8_e4m3fn"):
-                raise RuntimeError(
-                    "Scaled FP8 requires a PyTorch build with float8_e4m3fn support."
-                )
-            return
-        if quantization == "int8_convrot":
-            if not hasattr(torch, "_int_mm"):
-                raise RuntimeError(
-                    "INT8 ConvRot requires a PyTorch build with torch._int_mm support."
-                )
+        from acestep.quant.names import is_int8_convrot_mode
+
+        if is_int8_convrot_mode(quantization):
+            # Prequantized INT8 ConvRot uses its own runtime (no torchao needed).
             return
         try:
             import torchao  # noqa: F401

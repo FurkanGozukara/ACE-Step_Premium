@@ -71,6 +71,7 @@ from acestep.ui.gradio.events.results.result_output_contract import (
     source_audio_paths_for_slots,
 )
 from acestep.ui.gradio.events.generation.generation_count import normalize_generation_count
+from acestep.ui.gradio.events.generation.model_config import model_download_note
 from acestep.ui.gradio.events.generation.audio_format_options import (
     DEFAULT_EXTRACT_AUDIO_FORMAT,
     normalize_extract_audio_format,
@@ -904,6 +905,12 @@ def _generate_with_batch_management_impl(
     ):
         torch.mps.empty_cache()
 
+    download_note = model_download_note(selected_model)
+    if download_note:
+        yield build_pending_core_outputs(download_note, is_format_caption) + (
+            gr.skip(), gr.skip(), gr.skip(), gr.skip(),
+            gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(),
+        )
     init_ready, init_message = _ensure_in_process_service_ready(
         dit_handler,
         llm_handler,

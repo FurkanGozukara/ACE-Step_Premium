@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from typing import Optional, List, Dict, Tuple
 from loguru import logger
 
+from acestep.quant.names import INT8_CONVROT_QUANTIZATION
+
 
 # Environment variable for debugging/testing different GPU memory configurations
 DEBUG_MAX_CUDA_VRAM_ENV = "MAX_CUDA_VRAM"
@@ -292,7 +294,7 @@ def get_default_quantization_method(config: "GPUConfig | dict | None") -> Option
         enabled = getattr(config, "quantization_default", False)
 
     if explicit in (None, False, "", "none", "null"):
-        return "int8_weight_only" if enabled else None
+        return INT8_CONVROT_QUANTIZATION if enabled else None
     return str(explicit).strip().lower()
 
 
@@ -420,7 +422,7 @@ GPU_TIER_CONFIGS = {
         "offload_to_cpu_default": True,
         "offload_dit_to_cpu_default": True,
         "quantization_default": True,
-        "quantization_default_value": "int8_weight_only",
+        "quantization_default_value": INT8_CONVROT_QUANTIZATION,
         "generate_lm_audio_codes_default": False,
         "dcw_enabled_default": False,
         "compile_model_default": False,

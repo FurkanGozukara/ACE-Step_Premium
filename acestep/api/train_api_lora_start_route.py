@@ -66,7 +66,7 @@ def register_lora_training_start_route(
                 save_every_n_epochs=request.save_every_n_epochs,
                 seed=request.training_seed,
                 output_dir=request.lora_output_dir,
-                use_fp8=request.use_fp8,
+                use_int8_base=bool(request.use_int8_base or request.use_fp8),
                 gradient_checkpointing=request.gradient_checkpointing,
             )
             trainer = LoRATrainer(dit_handler=handler, lora_config=lora_config, training_config=training_config)
@@ -150,6 +150,6 @@ def register_lora_training_start_route(
                 "tensor_dir": request.tensor_dir,
                 "output_dir": request.lora_output_dir,
                 "config": training_state["config"],
-                "fp8_enabled": request.use_fp8,
+                "int8_base_enabled": bool(request.use_int8_base or request.use_fp8),
             }
         )

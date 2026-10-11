@@ -50,6 +50,7 @@ their own independent compile behavior.
         -   Requirements tutorial is 1 time mandatory for all of my applications            
         -   Windows installer will download only ACEStep 1.5 XL Turbo model            
             -   To download all models also run Windows\_Download\_All\_Models.bat after installation                
+            -   Otherwise the app downloads a missing model (e.g. SFT or Base) automatically the first time it is used, with the same HF\_model\_downloader.py                
     -   RunPod and SimplePod : Runpod\_SimplePod\_ACE\_Step\_Instructions.txt        
     -   Massed Compute / Local Linux : Massed\_Compute\_Instructions\_READ.txt        
     -   RunPod, Massed Compute installers automatically downloads all 3 ACEStep 1.5 XL models, Turbo, SFT and Base        
@@ -61,6 +62,20 @@ their own independent compile behavior.
             -   Our installer uses uv installation for all of the requirements at once thus it is lightning fast, like 100x faster than normal
 
 <img height="600" alt="2" src="https://github.com/user-attachments/assets/f2eed919-c0f0-42d9-b5b7-978f062a1824" />
+
+### 11 October 2026 V7.9 Update
+
+-   New DiT quantization: **INT8 ConvRot** (prequantized, Hadamard-rotated INT8 with Triton INT8 kernels) for all 3 XL models (Turbo, SFT, Base); it replaces the removed FP8 options
+    -   "best quality" and "fastest" modes; old presets and settings that used FP8 switch to INT8 ConvRot automatically
+    -   Measured on RTX 5090 vs the previous BF16 path: SFT/Base DiT about 2x faster (whole generation 1.6-1.9x), Turbo whole generation 1.1-1.3x faster, peak VRAM 11.9 GB -> 8.3 GB
+    -   Accuracy vs an FP32 reference: SFT/Base INT8 ConvRot error is about half of the previous BF16 path (FP32 residual stream); Turbo matches BF16
+    -   BF16 (quantization disabled) now also uses the faster and more accurate FP32 residual path
+    -   The INT8 models (about 6 GB each) download automatically the first time they are used, or with Windows\_Download\_All\_Models.bat
+-   SAM-Audio 12GB / 10GB presets now use a prequantized INT8 ConvRot SAM-Audio model instead of the FP8 cache: more accurate than FP8 and BF16, peak VRAM 9.3 GB -> 7.2 GB, no first-time FP8 cache generation
+-   LoRA training "FP8 scaled" frozen base is replaced by "INT8 ConvRot"
+-   Missing models (SFT, Base, the INT8 models) now download automatically the first time they are used, with the same HF\_model\_downloader.py; Windows\_Download\_All\_Models.bat also downloads the INT8 models
+-   Much smoother interface during and after generations (no more full-page re-scans), stable button colors, modernized tab bar and a new Changelog tab with every release
+-   To update: get the latest zip file (v7.9), overwrite older files and run the installer
 
 ### 12 July 2026 V7.0.1 Update
 
@@ -906,8 +921,8 @@ their own independent compile behavior.
 <img width="405" height="294" alt="image" src="https://github.com/user-attachments/assets/7fc3e680-990c-4fb9-ac8f-1522f79f9562" />
 <img width="378" height="600" alt="image" src="https://github.com/user-attachments/assets/6a8aee7c-7a49-4439-a840-2bc313ae329e" />
 
-- We have high quality FP8 Cache feature as well - custom implemented
-- On the first time, it will generate FP8 Scaled version of the used model, save it and use it when you next time use FP8 Scaled
+- We have high quality INT8 ConvRot quantization as well - custom implemented, prequantized models with Triton INT8 kernels
+- About 2x faster DiT than BF16 with lower VRAM; the INT8 models are downloaded automatically the first time you select INT8 ConvRot
 
 <img width="488" height="507" alt="image" src="https://github.com/user-attachments/assets/c3761b0a-f462-40e6-ada0-63e9c19c06ec" />
 

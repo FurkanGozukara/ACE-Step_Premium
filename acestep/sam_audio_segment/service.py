@@ -17,7 +17,6 @@ from acestep.torch_compile_runtime import TorchCompileResult, compile_module_for
 from .attention import attention_stats, reset_attention_stats
 from .anchors import anchors_for_settings
 from .compile_policy import resolve_sam_compile_policy
-from .fp8_scaled import apply_sam_fp8_scaled
 from .initialization import (
     checkpoint_skip_prefixes_for_settings,
     fast_checkpoint_model_initialization,
@@ -26,8 +25,15 @@ from .initialization import (
 from .lite_mode import apply_text_lite_mode, validate_text_lite_settings
 from .media_output import SamAudioArtifacts, save_sam_audio_outputs
 from .memory import peak_memory_metrics, reset_peak_memory
+from acestep.quant.names import INT8_CONVROT_QUANTIZATION
+from acestep.quant.sam_int8 import (
+    ensure_sam_int8_model,
+    is_sam_int8_checkpoint,
+    prepare_sam_model_for_int8,
+)
+
 from .model_config import config_for_settings
-from .paths import default_model_path, safe_media_stem
+from .paths import INT8_MODEL_NAME, default_model_path, int8_model_path, safe_media_stem
 from .progress import ProgressCallback, report_progress
 from .runtime import load_checkpoint, read_audio_tensor, resolve_device, resolve_dtype
 from .seed import resolve_runtime_seed
@@ -72,6 +78,7 @@ class SamAudioService:
 
         if self.model is not None and self.processor is not None:
             return
+        int8_checkpoint = self._resolve_int8_checkpoint()
         if not self.model_path.is_file():
             raise FileNotFoundError(f"SAM-Audio checkpoint not found: {self.model_path}")
         validate_text_lite_settings(self.settings)
@@ -129,6 +136,8 @@ class SamAudioService:
             0.12,
             f"Loading SAM-Audio checkpoint: {model_name}",
         )
+        if int8_checkpoint:
+            prepare_sam_model_for_int8(model, self.model_path)
         if self.settings.low_vram_lite:
             _load_checkpoint_into_model(
                 model,
@@ -155,22 +164,6 @@ class SamAudioService:
         if self.dtype is not torch.float32:
             model = model.to(dtype=self.dtype)
         model = model.to(self.device)
-        if self.settings.quantization == "fp8_scaled":
-            report_progress(
-                self.progress_callback,
-                0.21,
-                f"Applying SAM-Audio FP8 cache for {model_name}",
-            )
-            apply_sam_fp8_scaled(model, checkpoint_path=self.model_path, device=self.device)
-        elif self.settings.quantization == "int8_convrot":
-            report_progress(
-                self.progress_callback,
-                0.21,
-                f"Applying SAM-Audio INT8 ConvRot cache for {model_name}",
-            )
-            from .int8_convrot import apply_sam_int8_convrot
-
-            apply_sam_int8_convrot(model, checkpoint_path=self.model_path, device=self.device)
         if self.compile_policy.requested:
             logger.info(
                 "[sam_audio] Selective torch.compile targets: {}",
@@ -212,6 +205,25 @@ class SamAudioService:
             0.25,
             f"SAM-Audio model ready: {model_name}",
         )
+
+    def _resolve_int8_checkpoint(self) -> bool:
+        """Point ``model_path`` at the INT8 ConvRot checkpoint when INT8 is selected.
+
+        Downloads the prequantized file on first use. Returns whether the model
+        loads from an INT8 checkpoint.
+        """
+
+        if is_sam_int8_checkpoint(self.model_path):
+            return True
+        if self.settings.quantization != INT8_CONVROT_QUANTIZATION:
+            return False
+        if self.model_path != default_model_path() and self.model_path.name != INT8_MODEL_NAME:
+            logger.warning(
+                "[sam_audio] INT8 ConvRot needs the prequantized checkpoint; ignoring custom path {}",
+                self.model_path,
+            )
+        self.model_path = ensure_sam_int8_model(int8_model_path())
+        return True
 
     def process_file(
         self,
@@ -521,12 +533,15 @@ def _load_checkpoint_into_model(
 
     load_device = _checkpoint_load_device(path, device, direct_device_load)
     state_dict: dict[str, torch.Tensor] | None = None
+    # INT8 ConvRot checkpoints carry ``.comfy_quant`` layer markers.
+    skip_prefixes = tuple(skip_prefixes)
     try:
         state_dict = load_checkpoint(
             path,
             device=load_device,
             skip_prefixes=skip_prefixes,
         )
+        state_dict = {k: v for k, v in state_dict.items() if not k.endswith(".comfy_quant")}
         assign = load_device != "cpu"
         try:
             model.load_state_dict(state_dict, strict=True, assign=assign)

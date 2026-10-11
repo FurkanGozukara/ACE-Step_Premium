@@ -3,7 +3,9 @@ ACE-Step Model Downloader
 
 This module provides functionality to download models from HuggingFace Hub or ModelScope.
 It supports automatic downloading when models are not found locally,
-with intelligent fallback between download sources.
+with intelligent fallback between download sources. Premium bundle components
+are fetched with the installer's HF_model_downloader.py when it is installed
+next to the app folder.
 """
 
 import os
@@ -11,10 +13,23 @@ import sys
 import hashlib
 import shutil
 import argparse
-from typing import Optional, List, Dict, Tuple, Sequence
+from typing import Callable, Optional, List, Dict, Tuple, Sequence
 from pathlib import Path
 
 from loguru import logger
+
+from acestep.hf_model_downloader_bridge import (
+    HF_MODEL_DOWNLOADER_FILENAME,
+    run_hf_model_downloader,
+)
+from acestep.quant.names import (
+    INT8_BASE_DIT_MODEL,
+    INT8_DIT_CODE_VARIANTS,
+    INT8_DIT_MODEL_NAMES,
+    INT8_MODEL_REPO,
+    INT8_SFT_DIT_MODEL,
+    INT8_TURBO_DIT_MODEL,
+)
 
 
 DEFAULT_MODEL_DIRNAME = "models"
@@ -60,6 +75,9 @@ MAIN_MODEL_COMPONENTS = [
     *PRESET_LM_MODEL_COMPONENTS,
     *MAIN_DIT_MODEL_COMPONENTS,
 ]
+# Prequantized INT8 ConvRot versions of the premium DiT models (used by the
+# "INT8 ConvRot" DiT quantization modes; they do not need the BF16 weights).
+INT8_DIT_MODEL_COMPONENTS = list(INT8_DIT_MODEL_NAMES)
 GENERATED_BF16_DIT_SOURCE_MODELS = {
     DEFAULT_BASE_DIT_MODEL: SOURCE_BASE_DIT_MODEL,
     DEFAULT_PREMIUM_DIT_MODEL: SOURCE_PREMIUM_DIT_MODEL,
@@ -68,6 +86,29 @@ GENERATED_BF16_DIT_SOURCE_MODELS = {
     LEGACY_BF16_PREMIUM_DIT_MODEL: SOURCE_PREMIUM_DIT_MODEL,
     LEGACY_BF16_TURBO_DIT_MODEL: SOURCE_TURBO_DIT_MODEL,
 }
+DIFFPITCHER_DOWNLOAD_KEY = "diffpitcher"
+# Premium components fetched with the installer's HF_model_downloader.py; the
+# names match its download targets. Requesting a DiT downloads its full bundle
+# (shared runtime, bundled LMs and that DiT), like the installer does.
+INSTALLER_DOWNLOAD_MODEL_KEYS = frozenset(
+    {
+        *SHARED_MAIN_MODEL_COMPONENTS,
+        *PRESET_LM_MODEL_COMPONENTS,
+        *MAIN_DIT_MODEL_COMPONENTS,
+        *INT8_DIT_MODEL_COMPONENTS,
+        DIFFPITCHER_DOWNLOAD_KEY,
+    }
+)
+MODEL_WEIGHT_FILENAMES = (
+    "model.safetensors",
+    "model.safetensors.index.json",
+    "pytorch_model.bin",
+    "pytorch_model.bin.index.json",
+    "diffusion_pytorch_model.safetensors",
+    "diffusion_pytorch_model.safetensors.index.json",
+    "diffusion_pytorch_model.bin",
+    "diffusion_pytorch_model.bin.index.json",
+)
 
 
 # =============================================================================
@@ -99,6 +140,8 @@ _CHECKPOINT_TO_VARIANT: Dict[str, str] = {
     LEGACY_BF16_BASE_DIT_MODEL: "xl_base",
     LEGACY_BF16_PREMIUM_DIT_MODEL: "xl_sft",
     LEGACY_BF16_TURBO_DIT_MODEL: "xl_turbo",
+    # Prequantized INT8 ConvRot folders run the same XL model code.
+    **INT8_DIT_CODE_VARIANTS,
 }
 
 
@@ -195,6 +238,41 @@ def _sync_model_code_files(model_name: str, checkpoints_dir) -> List[str]:
 # =============================================================================
 # Network Detection & Smart Download
 # =============================================================================
+
+
+def _download_with_installer_downloader(
+    model_keys: Sequence[str],
+    checkpoints_dir: Path,
+) -> Optional[Tuple[bool, str]]:
+    """Download premium components with the installer's ``HF_model_downloader.py``.
+
+    Args:
+        model_keys: Components to download; each must be an installer target.
+        checkpoints_dir: Model directory that receives the files.
+
+    Returns:
+        ``None`` when a key is not an installer target or the script is not
+        installed next to the app (callers then use their own download path),
+        otherwise ``(success, message)``.
+    """
+    keys = list(model_keys)
+    if not keys or any(key not in INSTALLER_DOWNLOAD_MODEL_KEYS for key in keys):
+        return None
+    return run_hf_model_downloader(keys, checkpoints_dir)
+
+
+def _installer_download_result(
+    result: Tuple[bool, str],
+    is_ready: Callable[[], bool],
+    ready_message: str,
+) -> Tuple[bool, str]:
+    """Confirm on disk that an installer download produced the expected files."""
+    success, message = result
+    if not success:
+        return False, message
+    if not is_ready():
+        return False, f"{message}, but the expected model files are still missing."
+    return True, ready_message
 
 
 def _build_component_allow_patterns(components: Sequence[str]) -> List[str]:
@@ -456,19 +534,16 @@ def _contains_model_weights(model_path: Path) -> bool:
     Returns:
         `True` when a known model weights file exists in the directory.
     """
-    weight_filenames = (
-        "model.safetensors",
-        "model.safetensors.index.json",
-        "pytorch_model.bin",
-        "pytorch_model.bin.index.json",
-        "diffusion_pytorch_model.safetensors",
-        "diffusion_pytorch_model.safetensors.index.json",
-        "diffusion_pytorch_model.bin",
-        "diffusion_pytorch_model.bin.index.json",
-    )
     if not model_path.is_dir():
         return False
-    return any((model_path / filename).exists() for filename in weight_filenames)
+    if model_path.name in INT8_DIT_MODEL_NAMES:
+        # Prequantized INT8 ConvRot folders hold one ``<folder>.safetensors`` and
+        # no Transformers index, so they never load through the BF16 path.
+        return all(
+            (model_path / filename).is_file()
+            for filename in (f"{model_path.name}.safetensors", "config.json", "silence_latent.pt")
+        )
+    return any((model_path / filename).exists() for filename in MODEL_WEIGHT_FILENAMES)
 
 
 def resolve_existing_model_name(
@@ -582,6 +657,7 @@ def _is_dit_model_name(model_name: str) -> bool:
     return (
         model_name in SUBMODEL_REGISTRY
         or model_name in GENERATED_BF16_DIT_SOURCE_MODELS
+        or model_name in INT8_DIT_MODEL_NAMES
     ) and not _is_lm_model_name(model_name)
 
 
@@ -642,6 +718,26 @@ def download_shared_main_components(
     if not force and check_shared_main_components_exist(checkpoints_dir):
         return True, f"Shared runtime components already exist at {checkpoints_dir}"
 
+    ready_message = (
+        f"Shared runtime components are available at {checkpoints_dir} "
+        f"({', '.join(SHARED_MAIN_MODEL_COMPONENTS)})"
+    )
+    missing_components = [
+        component
+        for component in SHARED_MAIN_MODEL_COMPONENTS
+        if force or not _contains_model_weights(checkpoints_dir / component)
+    ]
+    installer_result = _download_with_installer_downloader(
+        missing_components,
+        checkpoints_dir,
+    )
+    if installer_result is not None:
+        return _installer_download_result(
+            installer_result,
+            lambda: check_shared_main_components_exist(checkpoints_dir),
+            ready_message,
+        )
+
     print(f"Downloading shared runtime components into {checkpoints_dir}...")
     print(f"Shared components: {', '.join(SHARED_MAIN_MODEL_COMPONENTS)}")
 
@@ -655,11 +751,7 @@ def download_shared_main_components(
     )
     if not success:
         return False, msg
-    return (
-        True,
-        f"Shared runtime components are available at {checkpoints_dir} "
-        f"({', '.join(SHARED_MAIN_MODEL_COMPONENTS)})",
-    )
+    return True, ready_message
 
 
 def download_preset_lm_components(
@@ -709,6 +801,21 @@ def download_diffpitcher_models(
     if not force and check_diffpitcher_assets_exist(checkpoints_dir):
         return True, f"DiffPitcher assets already exist at {checkpoints_dir}"
 
+    ready_message = (
+        f"DiffPitcher assets are available at {checkpoints_dir} "
+        f"({', '.join(DIFFPITCHER_MODEL_FILES)})"
+    )
+    installer_result = _download_with_installer_downloader(
+        [DIFFPITCHER_DOWNLOAD_KEY],
+        checkpoints_dir,
+    )
+    if installer_result is not None:
+        return _installer_download_result(
+            installer_result,
+            lambda: check_diffpitcher_assets_exist(checkpoints_dir),
+            ready_message,
+        )
+
     print(f"Downloading DiffPitcher assets from {DIFFPITCHER_MODEL_REPO}...")
     print(f"Destination: {checkpoints_dir}")
     print(f"Files: {', '.join(DIFFPITCHER_MODEL_FILES)}")
@@ -722,11 +829,7 @@ def download_diffpitcher_models(
     )
     if not success:
         return False, msg
-    return (
-        True,
-        f"DiffPitcher assets are available at {checkpoints_dir} "
-        f"({', '.join(DIFFPITCHER_MODEL_FILES)})",
-    )
+    return True, ready_message
 
 
 def download_main_model(
@@ -835,8 +938,12 @@ def download_submodel(
     """
     Download a specific sub-model from HuggingFace or ModelScope.
 
+    Premium components (INSTALLER_DOWNLOAD_MODEL_KEYS) use the installer's
+    HF_model_downloader.py when it is installed next to the app folder.
+
     Args:
-        model_name: Name of the model to download (must be in SUBMODEL_REGISTRY)
+        model_name: Name of the model to download (in SUBMODEL_REGISTRY or
+            INSTALLER_DOWNLOAD_MODEL_KEYS)
         checkpoints_dir: Custom checkpoints directory (optional)
         force: Force re-download even if model exists
         token: HuggingFace token for private repos (optional)
@@ -858,8 +965,46 @@ def download_submodel(
     if not force and check_model_exists(model_name, checkpoints_dir):
         return True, f"Model '{model_name}' already exists at {model_path}"
 
+    installer_result = _download_with_installer_downloader([model_name], checkpoints_dir)
+    if installer_result is not None:
+        result = _installer_download_result(
+            installer_result,
+            lambda: check_model_exists(model_name, checkpoints_dir),
+            f"Model '{model_name}' is available at {model_path}",
+        )
+        if result[0] or model_name not in INT8_DIT_MODEL_NAMES:
+            return result
+        # An installer downloader older than the INT8 models rejects their keys.
+        print(f"{HF_MODEL_DOWNLOADER_FILENAME} could not download {model_name}: {result[1]}")
+
+    if model_name in INT8_DIT_MODEL_NAMES:
+        # No (usable) installer downloader next to the app: fetch the folder directly.
+        print(f"Downloading INT8 ConvRot model {model_name} from {INT8_MODEL_REPO}...")
+        print(f"Destination: {model_path}")
+        success, msg = _smart_download(
+            INT8_MODEL_REPO,
+            checkpoints_dir,
+            token,
+            "huggingface",
+            allow_patterns=[f"{model_name}/*"],
+        )
+        if not success:
+            return False, msg
+        _sync_model_code_files(model_name, checkpoints_dir)
+        if not check_model_exists(model_name, checkpoints_dir):
+            return False, f"Downloaded {model_name}, but its weights are still missing in {model_path}."
+        return True, f"Model '{model_name}' is available at {model_path}"
+
     if model_name in GENERATED_BF16_DIT_SOURCE_MODELS:
         source_model = GENERATED_BF16_DIT_SOURCE_MODELS[model_name]
+        if model_name in INSTALLER_DOWNLOAD_MODEL_KEYS:
+            return (
+                False,
+                f"BF16 model '{model_name}' is downloaded with {HF_MODEL_DOWNLOADER_FILENAME}, "
+                "which was not found next to the app folder. Run "
+                f"Windows_Download_All_Models.bat --model {model_name}, or select the "
+                f"older source model '{source_model}'.",
+            )
         return (
             False,
             f"Generated BF16 model '{model_name}' is not downloadable directly. "
@@ -913,6 +1058,18 @@ def download_dit_bundle(
             f"(shared components + {', '.join(PRESET_LM_MODEL_COMPONENTS)} + {model_name})",
         )
 
+    ready_message = (
+        f"DiT bundle '{model_name}' is available at {checkpoints_dir} "
+        f"(shared components + {', '.join(PRESET_LM_MODEL_COMPONENTS)} + {model_name})"
+    )
+    installer_result = _download_with_installer_downloader([model_name], checkpoints_dir)
+    if installer_result is not None:
+        return _installer_download_result(
+            installer_result,
+            lambda: check_dit_bundle_exists(model_name, checkpoints_dir),
+            ready_message,
+        )
+
     print("\n" + "=" * 60)
     print(f"Downloading runnable DiT bundle for '{model_name}'...")
     print("=" * 60 + "\n")
@@ -945,11 +1102,7 @@ def download_dit_bundle(
     if not model_success:
         return False, model_msg
 
-    return (
-        True,
-        f"DiT bundle '{model_name}' is available at {checkpoints_dir} "
-        f"(shared components + {', '.join(PRESET_LM_MODEL_COMPONENTS)} + {model_name})",
-    )
+    return True, ready_message
 
 
 def download_all_models(
@@ -1278,6 +1431,10 @@ def print_model_list():
         f"{', '.join(PRESET_LM_MODEL_COMPONENTS)}, and that DiT model."
     )
 
+    print("\n[Prequantized INT8 ConvRot DiT Models]")
+    for name in INT8_DIT_MODEL_COMPONENTS:
+        print(f"  {name} -> {INT8_MODEL_REPO}::{name}")
+
     if VAE_REGISTRY:
         print("\n[Optional VAEs]")
         print(f"  official -> bundled in {MAIN_MODEL_REPO}")
@@ -1382,7 +1539,7 @@ Alternative using huggingface-cli:
                 args.force,
                 args.token,
             )
-        elif args.model in SUBMODEL_REGISTRY:
+        elif args.model in SUBMODEL_REGISTRY or args.model in INT8_DIT_MODEL_NAMES:
             success, msg = download_submodel(args.model, checkpoints_dir, args.force, args.token)
         else:
             print(f"Unknown model: {args.model}")

@@ -41,7 +41,7 @@ class DatasetVramPresetTests(unittest.TestCase):
         preset = get_dataset_vram_preset(DATASET_VRAM_PRESET_12GB)
 
         self.assertEqual("acestep-5Hz-lm-0.6B", preset["auto_label"]["llm"]["lm_model_path"])
-        self.assertEqual("fp8_scaled", preset["auto_label"]["dit"]["quantization"])
+        self.assertEqual("int8_convrot", preset["auto_label"]["dit"]["quantization"])
         self.assertEqual("int8_weight_only", preset["preprocess"]["dit"]["quantization"])
         self.assertFalse(preset["preprocess"]["dit"]["offload_dit_to_cpu"])
 

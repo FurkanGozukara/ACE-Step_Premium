@@ -34,7 +34,14 @@ class StartTrainingRequest(BaseModel):
     )
     training_seed: int = Field(default=42, description="Random seed")
     lora_output_dir: str = Field(default="./lora_output", description="Output directory")
-    use_fp8: bool = Field(default=False, description="Use FP8 training when runtime supports it")
+    use_int8_base: bool = Field(
+        default=False,
+        description="Store frozen base weights as INT8 ConvRot to save VRAM",
+    )
+    use_fp8: bool = Field(
+        default=False,
+        description="Deprecated: the scaled-FP8 base was removed; true enables use_int8_base",
+    )
     gradient_checkpointing: bool = Field(default=False, description="Trade compute speed for lower VRAM usage")
 
 

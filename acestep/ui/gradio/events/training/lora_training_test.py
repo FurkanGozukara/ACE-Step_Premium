@@ -20,7 +20,7 @@ from acestep.training.path_safety import (
 from acestep.ui.gradio.events.training.lora_training import (
     _checkpoint_epoch_from_name,
     _save_training_config_snapshot,
-    _uses_fp8_scaled,
+    _uses_int8_base,
     export_lora,
     open_lora_output_folder,
     start_training,
@@ -155,12 +155,13 @@ class LoRATrainingHandlerTests(unittest.TestCase):
         )
         self.assertIsNone(_checkpoint_epoch_from_name("best"))
 
-    def test_uses_fp8_scaled_normalizes_dropdown_label(self) -> None:
-        """Scaled FP8 should be enabled only by the matching dropdown value."""
+    def test_uses_int8_base_normalizes_dropdown_label(self) -> None:
+        """The INT8 ConvRot base is enabled by its dropdown value and the removed FP8 label."""
 
-        self.assertTrue(_uses_fp8_scaled("FP8 scaled"))
-        self.assertTrue(_uses_fp8_scaled(" fp8 SCALED "))
-        self.assertFalse(_uses_fp8_scaled("Disabled"))
+        self.assertTrue(_uses_int8_base("INT8 ConvRot"))
+        self.assertTrue(_uses_int8_base(" int8 CONVROT "))
+        self.assertTrue(_uses_int8_base("FP8 scaled"))
+        self.assertFalse(_uses_int8_base("Disabled"))
 
     def test_start_training_defaults_to_save_best_enabled(self) -> None:
         """Omitted Save best input should still enable best-checkpoint tracking."""
@@ -243,7 +244,7 @@ class LoRATrainingHandlerTests(unittest.TestCase):
                         offload_non_decoder=False,
                         keep_frozen_base_in_compute_dtype=False,
                         use_8bit_adam=True,
-                        base_quantization="FP8 scaled",
+                        base_quantization="INT8 ConvRot",
                         empty_cache_every_n_steps=17,
                         adapter_type="dora",
                         target_mlp=True,
@@ -296,7 +297,7 @@ class LoRATrainingHandlerTests(unittest.TestCase):
         self.assertFalse(training_config.offload_non_decoder)
         self.assertFalse(training_config.keep_frozen_base_in_compute_dtype)
         self.assertFalse(training_config.use_8bit_adam)
-        self.assertTrue(training_config.use_fp8)
+        self.assertTrue(training_config.use_int8_base)
         self.assertEqual("dora", training_config.adapter_type)
         self.assertEqual("adafactor", training_config.optimizer_type)
         self.assertEqual(0.0, training_config.weight_decay)
@@ -453,7 +454,7 @@ class LoRATrainingHandlerTests(unittest.TestCase):
             set_safe_roots([tmpdir])
             training_config = TrainingConfig(
                 output_dir=tmpdir,
-                use_fp8=True,
+                use_int8_base=True,
                 sample_every_n_epochs=10,
                 sample_prompt="style",
                 lora_name="my awesome-song",
@@ -461,7 +462,7 @@ class LoRATrainingHandlerTests(unittest.TestCase):
             _save_training_config_snapshot(LoRAConfig(r=16), training_config)
             loaded = TrainingConfig.from_json(f"{tmpdir}/training_config.json")
 
-        self.assertTrue(loaded.use_fp8)
+        self.assertTrue(loaded.use_int8_base)
         self.assertEqual(10, loaded.sample_every_n_epochs)
         self.assertEqual("style", loaded.sample_prompt)
         self.assertEqual("my awesome-song", loaded.lora_name)

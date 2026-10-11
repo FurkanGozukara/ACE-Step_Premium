@@ -120,10 +120,10 @@ class ServiceGenerateExecuteMixinTests(unittest.TestCase):
             seed_param = host._resolve_service_seed_param(None)
         self.assertEqual(seed_param, 42)
 
-    def test_fp8_weight_only_disables_inference_mode_for_diffusion(self):
-        """TorchAO FP8 weight-only tensors need version counters during F.linear."""
+    def test_int8_convrot_runs_diffusion_in_inference_mode(self):
+        """Prequantized INT8 ConvRot needs no version counters, so diffusion stays in inference mode."""
         host = _Host()
-        host.quantization = "fp8_weight_only"
+        host.quantization = "int8_convrot"
         host.model = _InferenceModeRecordingModel()
         payload = {
             "text_hidden_states": torch.zeros(1, 2),
@@ -151,8 +151,8 @@ class ServiceGenerateExecuteMixinTests(unittest.TestCase):
                 audio_cover_strength=1.0,
             )
 
-        self.assertFalse(host.model.prepare_condition_inference_mode)
-        self.assertFalse(host.model.generate_audio_inference_mode)
+        self.assertTrue(host.model.prepare_condition_inference_mode)
+        self.assertTrue(host.model.generate_audio_inference_mode)
 
 
 if __name__ == "__main__":

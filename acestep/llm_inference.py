@@ -822,6 +822,36 @@ class LLMHandler:
         else:
             return [formatted_prompts], is_batch
 
+    @staticmethod
+    def _download_lm_model_if_missing(checkpoint_dir: str, lm_model_path: str) -> str:
+        """Auto-download a 5Hz LM whose weights are missing.
+
+        Returns:
+            The download failure detail, or an empty string when the weights are
+            present or were downloaded.
+        """
+        from acestep.model_downloader import MODEL_WEIGHT_FILENAMES, ensure_lm_model
+
+        full_lm_model_path = os.path.join(checkpoint_dir, lm_model_path)
+        if any(
+            os.path.exists(os.path.join(full_lm_model_path, filename))
+            for filename in MODEL_WEIGHT_FILENAMES
+        ):
+            return ""
+
+        logger.info(
+            f"[initialize] 5Hz LM weights not found at {full_lm_model_path}, "
+            "starting auto-download..."
+        )
+        download_ok, download_status = ensure_lm_model(
+            model_name=lm_model_path,
+            checkpoints_dir=checkpoint_dir,
+        )
+        if download_ok:
+            return ""
+        logger.warning(f"[initialize] 5Hz LM auto-download failed: {download_status}")
+        return download_status
+
     def initialize(
         self,
         checkpoint_dir: str,
@@ -919,8 +949,15 @@ class LLMHandler:
                 logger.info(f"[initialize] lm_model_path is None, using default: {lm_model_path}")
 
             full_lm_model_path = os.path.join(checkpoint_dir, lm_model_path)
+            download_status = self._download_lm_model_if_missing(
+                checkpoint_dir,
+                lm_model_path,
+            )
             if not os.path.exists(full_lm_model_path):
-                return f"❌ 5Hz LM model not found at {full_lm_model_path}", False
+                not_found = f"❌ 5Hz LM model not found at {full_lm_model_path}"
+                if download_status:
+                    not_found += f"\n{download_status}"
+                return not_found, False
             self._lm_full_model_path = full_lm_model_path
             self._last_initialize_config = {
                 "checkpoint_dir": checkpoint_dir,

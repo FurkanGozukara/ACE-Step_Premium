@@ -32,7 +32,7 @@ class PremiumAppTests(unittest.TestCase):
 
         head = premium_app._build_head(service_mode=False)
         self.assertEqual(
-            premium_app.APP_BROWSER_TITLE, "ACE-Step 1.5 XL Premium V7.5"
+            premium_app.APP_BROWSER_TITLE, "ACE-Step 1.5 XL Premium V7.9"
         )
         self.assertIn(premium_app.APP_BROWSER_TITLE, head)
         self.assertIn('rel="icon"', head)

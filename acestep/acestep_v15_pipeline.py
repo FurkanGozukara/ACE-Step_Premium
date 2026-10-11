@@ -522,8 +522,8 @@ def main():
         type=parse_quantization_arg,
         default=_default_quantization,
         help=(
-            "DiT quantization method: int4_weight_only, int8_weight_only, "
-            "int8_convrot, fp8_weight_only, fp8_scaled, w8a8_dynamic, or none "
+            "DiT quantization method: int8_convrot (prequantized INT8 ConvRot, best quality), "
+            "int8_convrot_fast, int8_weight_only, int4_weight_only, w8a8_dynamic, or none "
             f"(default: {_default_quantization}, auto-detected based on GPU tier)"
         ),
     )
