@@ -1,3 +1,92 @@
+<!-- SECOURSES:START -->
+<div align="center">
+
+# ACE-Step 1.5 XL Premium: Local AI Music and Song Generator
+
+**Make full songs with vocals and lyrics on your own PC, remix them, repaint single parts and split stems, with VRAM presets for NVIDIA GPUs from 4 GB.**
+
+<a href="https://www.patreon.com/posts/157675060"><img src="https://img.shields.io/badge/Patreon-Get%20the%20files-F96854?style=for-the-badge&amp;logo=patreon&amp;logoColor=white" alt="ACE-Step 1.5 XL Premium: Music &amp; Song Generator With 1-Click Install"></a>
+<a href="https://furkangozukara.com/apps/ace-step-1-5-xl-premium-music-song-generator-with-1-click-install/"><img src="https://img.shields.io/badge/Guide-furkangozukara.com-0EA5E9?style=for-the-badge&amp;logo=readthedocs&amp;logoColor=white" alt="Guide on furkangozukara.com"></a>
+<a href="https://www.youtube.com/watch?v=9C_6qNKjgpA"><img src="https://img.shields.io/badge/YouTube-SECourses-C50C0C?style=for-the-badge&amp;logo=youtube&amp;logoColor=white" alt="SECourses video tutorial on YouTube"></a>
+<a href="https://discord.com/servers/software-engineering-courses-secourses-772774097734074388"><img src="https://img.shields.io/badge/Discord-Community-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="SECourses Discord community"></a>
+
+</div>
+
+> [!IMPORTANT]
+> **This copy is made for SECourses Patreon members.** Get the 1-click installer, the files and every update from this Patreon post: **[ACE-Step 1.5 XL Premium: Music & Song Generator With 1-Click Install](https://www.patreon.com/posts/157675060)**
+>
+> Not a member, or have a question about the SECourses files? Ask me through [the About page of furkangozukara.com](https://furkangozukara.com/about/).
+>
+> Original project: [ACE-Music/ACE-Step-1.5](https://github.com/ACE-Music/ACE-Step-1.5)
+
+This is the code of the SECourses ACE-Step 1.5 XL Premium app. ACE-Step 1.5 XL turns a style description and lyrics into a finished song, and the app runs all three of its models: Turbo for quick songs, SFT and Base for remix, repaint and stem work.
+
+The app joins the music model with SAM-Audio for pulling voices or instruments out of a recording, Auto-Editor for trimming silence, and its own audio clean-up presets. The installer from Patreon downloads this repository, builds a separate Python environment and fetches the models.
+
+## What you get
+
+- Song generation with lyrics, style, vocal language, male or female voice, instrumental mode, length and a fixed seed
+- **Remix** changes lyrics, language or style of an existing song. **Repaint** regenerates only the seconds you choose
+- **Extract** separates stems and **Lego** adds a new instrument, such as a guitar, to a song
+- INT8 ConvRot models: on an RTX 5090, SFT and Base songs finish 1.6 to 1.9 times faster than with BF16, and peak VRAM falls from 11.9 GB to 8.3 GB
+- GPU presets from 4 GB upward, batch folders, a library of every generation, and MP3, FLAC or video output
+- LoRA loading, LoRA training and a dataset tab in the same app
+- 1-click installers for Windows, Linux, RunPod, SimplePod and Massed Compute
+
+## 📺 Video tutorials
+
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><a href="https://www.youtube.com/watch?v=9C_6qNKjgpA"><img src="https://img.youtube.com/vi/9C_6qNKjgpA/maxresdefault.jpg" width="100%" alt="The All-In-One Local AI Audio App: Music, Stems, SAM Audio, Auto-Trim (ACE-Step XL 1.5)"></a><br><a href="https://www.youtube.com/watch?v=9C_6qNKjgpA"><b>The All-In-One Local AI Audio App: Music, Stems, SAM Audio, Auto-Trim (ACE-Step XL 1.5)</b></a><br><a href="https://furkangozukara.com/videos/this-new-all-in-one-ai-audio-app-changes-everything/">Chapters, notes and transcript</a></td>
+<td width="50%" align="center" valign="top"><a href="https://www.youtube.com/watch?v=hzKSt5WUAm0"><img src="https://img.youtube.com/vi/hzKSt5WUAm0/maxresdefault.jpg" width="100%" alt="AI Song Remix on Your Own PC With Zero Watermarks: ACE-Step 1.5 XL Full Remix Guide"></a><br><a href="https://www.youtube.com/watch?v=hzKSt5WUAm0"><b>AI Song Remix on Your Own PC With Zero Watermarks: ACE-Step 1.5 XL Full Remix Guide</b></a><br><a href="https://furkangozukara.com/videos/the-ultimate-local-ai-update-just-dropped-ace-step-1-5-paints-undo/">Chapters, notes and transcript</a></td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><a href="https://www.youtube.com/watch?v=2PVmRObV6xI"><img src="https://img.youtube.com/vi/2PVmRObV6xI/maxresdefault.jpg" width="100%" alt="A Real Local Suno Rival? I Tested ACE-Step 1.5 XL Music Generation on My PC"></a><br><a href="https://www.youtube.com/watch?v=2PVmRObV6xI"><b>A Real Local Suno Rival? I Tested ACE-Step 1.5 XL Music Generation on My PC</b></a><br><a href="https://furkangozukara.com/videos/free-suno-killer-i-tested-ace-step-1-5-xl-on-my-pc/">Chapters, notes and transcript</a></td>
+</tr>
+</table>
+
+## 📖 Guides on furkangozukara.com
+
+- [ACE-Step 1.5 XL Premium: Music & Song Generator With 1-Click Install](https://furkangozukara.com/apps/ace-step-1-5-xl-premium-music-song-generator-with-1-click-install/): ACE-Step 1.5 XL Premium generates full songs locally with the Turbo, SFT and Base models; the V8 INT8 update makes SFT and Base songs up to 1.9x faster.
+- [Local AI Music Generator: Full Songs With ACE-Step 1.5 XL](https://furkangozukara.com/guides/ai-music-generator-local/): Run ACE-Step 1.5 XL as a local AI music generator: install by GPU size, make and edit a 3-minute song, and see our RTX 5090 and capped 4 to 16 GB tests.
+- [ACE-Step 1.5 XL Tutorial: Local Music Studio, SAM Audio & Auto-Editor](https://furkangozukara.com/apps/ace-step-1-5-xl-tutorial-local-music-studio-sam-audio-auto-editor/): ACE-Step XL 1.5 Premium full tutorial: generate, remix and repaint songs locally, split stems with SAM Audio and install on Windows or cloud GPUs.
+- [AI Music & Song Generation Tutorials: ACE-Step, LeVo and More](https://furkangozukara.com/playlists/music-and-song-generation-ai-models/): Make full songs with vocals and lyrics using local AI music generators on your own PC.
+- [Local ElevenLabs Alternative: Voice Cloning, TTS, Transcription and AI Music on Your Own GPU](https://furkangozukara.com/guides/elevenlabs-alternative-local-voice-cloning-tts/): Looking for an ElevenLabs alternative? Run voice cloning, offline text to speech, transcription, music and lip sync locally on your own GPU. Apps and speeds.
+- [Voice, Text-to-Speech, Transcription and Music AI](https://furkangozukara.com/topics/voice-tts-music/): Ultimate TTS and voice cloning, IndexTTS, RVC, Whisper-WebUI transcription, ACE-Step and LeVo song generators, MMAudio and other audio apps.
+
+## 🧩 Related SECourses apps and posts
+
+- **[ACE-Step 1.5 Remix, Paints-Undo & Whisper Premium: Local AI Update](https://www.patreon.com/posts/162268891)**: ACE-Step XL 1.5 Premium remix tutorial: change lyrics and language, tune strength and melody retention, regenerate parts; a full remix takes about 33 seconds. ([guide](https://furkangozukara.com/apps/ace-step-1-5-remix-paints-undo-whisper-premium-local-ai-update/))
+- **[LeVo Song Generator: 1-Click Local Music App With Batch Features](https://www.patreon.com/posts/135592123)**: SECourses LeVo Song Generator makes full songs locally at almost Suno AI Music level; with Int8 a 180-second song needs as low as 12 GB VRAM. ([guide](https://furkangozukara.com/apps/levo-song-generator-1-click-local-music-app-with-batch-features/))
+- **[Ultimate TTS: Voice Cloning & Training App With IndexTTS 2.5 & OmniVoice](https://www.patreon.com/posts/139297407)**: Ultimate Text to Speech Generator clones any voice from a short clip and trains your own voice; IndexTTS 2.5 made 31 s of speech in 18 s on an RTX 5090. ([guide](https://furkangozukara.com/apps/ultimate-tts-voice-cloning-training-app-with-indextts-2-5-omnivoice/))
+- **[RVC WebUI Premium: 1-Click Voice Conversion and Training App](https://www.patreon.com/posts/149104996)**: RVC WebUI Premium converts and trains voices, with real-time microphone voice changing, voice merging and batch folder processing, using under 4 GB VRAM. ([guide](https://furkangozukara.com/apps/rvc-webui-premium-1-click-voice-conversion-and-training-app/))
+
+## ❓ Questions and answers
+
+**Where do I download the ACE-Step 1.5 XL installer?**
+
+The zip file with the Windows, Linux and cloud installers is attached to the [ACE-Step 1.5 XL Premium post on Patreon](https://www.patreon.com/posts/157675060).
+
+**How much VRAM does ACE-Step 1.5 XL need?**
+
+The app has presets for GPUs from 4 GB. With the INT8 ConvRot models, the measured peak on an RTX 5090 was 8.3 GB.
+
+**Can I run a Suno style song generator on my own computer?**
+
+Yes. After the install the app runs on your own NVIDIA GPU. In our tutorial a song of 3 minutes 11 seconds was ready in 40 seconds.
+
+**How do I change the lyrics or language of an existing song?**
+
+Use the remix mode with the SFT model, enter the new lyrics and set the vocal language. Remix strength and melody retention decide how far the result moves away from the original.
+
+## 🔗 SECourses links
+
+[Patreon](https://www.patreon.com/c/SECourses) · [furkangozukara.com](https://furkangozukara.com/) · [YouTube](https://www.youtube.com/@SECourses) · [Discord](https://discord.com/servers/software-engineering-courses-secourses-772774097734074388) · [Stable Diffusion and generative AI hub](https://github.com/FurkanGozukara/Stable-Diffusion) · [About Dr. Furkan Gözükara](https://furkangozukara.com/about/)
+
+---
+
+<!-- SECOURSES:END -->
+
 <h1>ACE-Step 1.5 XL Premium - Better Music & Song Generator Than SUNO 5.0 - Remix and Repaint Features - Windows, RunPod, Massed Compute, Linux 1-click Installers</h1>
 
 <h2>Download app : https://www.patreon.com/posts/157675060</h2>
